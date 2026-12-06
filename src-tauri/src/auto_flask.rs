@@ -11,7 +11,7 @@ const DEFAULT_TRIGGER_PERCENT: u8 = 50;
 const DEFAULT_MIN_INTERVAL_MS: u64 = 1_500;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct AutoFlaskConfig {
     /// Master switch. Must remain false for fresh installs.
     pub enabled: bool,
