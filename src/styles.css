@@ -7627,3 +7627,45 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Live map navigation settings share the same compact card treatment as combat assists. */
+.live-navigation-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.live-navigation-settings > div:first-child {
+  padding: 2px 2px 0;
+}
+
+.live-navigation-settings > div:first-child h3 {
+  margin: 2px 0 4px;
+  color: #fff0f1;
+  font-family: "Boska", serif;
+}
+
+.live-navigation-settings > div:first-child p:not(.section-label),
+.live-navigation-settings .settings-field small,
+.live-navigation-settings .settings-note {
+  color: var(--vellum-muted);
+}
+
+.live-navigation-settings .settings-grid {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.live-navigation-settings .settings-field:has(input:disabled) {
+  opacity: 0.55;
+}
+
+.live-navigation-settings .settings-note {
+  margin: 0;
+  font-size: 11px;
+}
