@@ -2,8 +2,8 @@
 //!
 //! This module is deliberately inert by default. It only evaluates whether a
 //! configured flask threshold has been crossed; it does not read game memory
-//! and does not synthesize keyboard input. A live game-state provider and an
-//! explicitly reviewed input adapter must be added separately.
+//! and does not synthesize keyboard input. Live inputs are optional so an
+//! unreadable or unverified value is always treated as unknown and fails closed.
 
 use serde::{Deserialize, Serialize};
 
@@ -69,10 +69,10 @@ pub struct ResourcePercent {
 
 impl ResourcePercent {
     pub fn percent(self) -> Option<u8> {
-        if self.maximum == 0 {
+        if self.maximum == 0 || self.current > self.maximum {
             return None;
         }
-        Some((((self.current.min(self.maximum) as u128) * 100 / self.maximum as u128).min(100)) as u8)
+        Some(((self.current as u128 * 100 / self.maximum as u128).min(100)) as u8)
     }
 }
 
@@ -91,8 +91,10 @@ pub struct FlaskTrigger {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FlaskReadiness {
-    pub life_has_charges: bool,
-    pub mana_has_charges: bool,
+    /// None means the charge state was not positively verified.
+    pub life_has_charges: Option<bool>,
+    /// None means the charge state was not positively verified.
+    pub mana_has_charges: Option<bool>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -102,12 +104,12 @@ pub struct FlaskClock {
     pub last_mana_trigger_ms: Option<u64>,
 }
 
-/// Returns candidate triggers only. Callers must not send input unless a
-/// separate, explicitly enabled and validated input adapter is implemented.
+/// Returns candidate triggers only. Missing/unverified resource or charge data
+/// never triggers. Callers must not synthesize input from these candidates.
 pub fn evaluate(
     config: &AutoFlaskConfig,
-    life: ResourcePercent,
-    mana: ResourcePercent,
+    life: Option<ResourcePercent>,
+    mana: Option<ResourcePercent>,
     readiness: FlaskReadiness,
     clock: FlaskClock,
 ) -> Vec<FlaskTrigger> {
@@ -117,8 +119,8 @@ pub fn evaluate(
 
     let mut triggers = Vec::with_capacity(2);
 
-    if config.life_enabled && readiness.life_has_charges {
-        if let Some(percent) = life.percent() {
+    if config.life_enabled && readiness.life_has_charges == Some(true) {
+        if let Some(percent) = life.and_then(ResourcePercent::percent) {
             let ready = clock.last_life_trigger_ms
                 .map(|last| clock.now_ms.saturating_sub(last) >= config.min_interval_ms)
                 .unwrap_or(true);
@@ -132,8 +134,8 @@ pub fn evaluate(
         }
     }
 
-    if config.mana_enabled && readiness.mana_has_charges {
-        if let Some(percent) = mana.percent() {
+    if config.mana_enabled && readiness.mana_has_charges == Some(true) {
+        if let Some(percent) = mana.and_then(ResourcePercent::percent) {
             let ready = clock.last_mana_trigger_ms
                 .map(|last| clock.now_ms.saturating_sub(last) >= config.min_interval_ms)
                 .unwrap_or(true);
@@ -163,15 +165,22 @@ mod tests {
         }
     }
 
+    fn ready_both() -> FlaskReadiness {
+        FlaskReadiness {
+            life_has_charges: Some(true),
+            mana_has_charges: Some(true),
+        }
+    }
+
     #[test]
     fn disabled_by_default_and_never_triggers() {
         let config = AutoFlaskConfig::default();
         assert!(!config.enabled);
         assert!(evaluate(
             &config,
-            ResourcePercent { current: 1, maximum: 100 },
-            ResourcePercent { current: 1, maximum: 100 },
-            FlaskReadiness { life_has_charges: true, mana_has_charges: true },
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            ready_both(),
             FlaskClock::default(),
         ).is_empty());
     }
@@ -180,9 +189,9 @@ mod tests {
     fn triggers_only_below_configured_thresholds_with_charges() {
         let triggers = evaluate(
             &sample_config(),
-            ResourcePercent { current: 40, maximum: 100 },
-            ResourcePercent { current: 30, maximum: 100 },
-            FlaskReadiness { life_has_charges: true, mana_has_charges: false },
+            Some(ResourcePercent { current: 40, maximum: 100 }),
+            Some(ResourcePercent { current: 30, maximum: 100 }),
+            FlaskReadiness { life_has_charges: Some(true), mana_has_charges: Some(false) },
             FlaskClock::default(),
         );
         assert_eq!(triggers.len(), 1);
@@ -191,12 +200,40 @@ mod tests {
     }
 
     #[test]
+    fn unknown_resource_or_charge_state_never_triggers() {
+        let unknown = FlaskReadiness::default();
+        assert!(evaluate(
+            &sample_config(),
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            unknown,
+            FlaskClock::default(),
+        ).is_empty());
+
+        assert!(evaluate(
+            &sample_config(),
+            None,
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            ready_both(),
+            FlaskClock::default(),
+        ).is_empty());
+
+        assert!(evaluate(
+            &sample_config(),
+            Some(ResourcePercent { current: 1, maximum: 100 }),
+            None,
+            ready_both(),
+            FlaskClock::default(),
+        ).is_empty());
+    }
+
+    #[test]
     fn respects_per_slot_minimum_interval() {
         let triggers = evaluate(
             &sample_config(),
-            ResourcePercent { current: 40, maximum: 100 },
-            ResourcePercent { current: 100, maximum: 100 },
-            FlaskReadiness { life_has_charges: true, mana_has_charges: true },
+            Some(ResourcePercent { current: 40, maximum: 100 }),
+            Some(ResourcePercent { current: 100, maximum: 100 }),
+            ready_both(),
             FlaskClock {
                 now_ms: 2_000,
                 last_life_trigger_ms: Some(1_000),
@@ -217,7 +254,8 @@ mod tests {
     }
 
     #[test]
-    fn zero_maximum_resource_is_ignored() {
+    fn invalid_resource_values_are_ignored() {
         assert_eq!(ResourcePercent { current: 0, maximum: 0 }.percent(), None);
+        assert_eq!(ResourcePercent { current: 101, maximum: 100 }.percent(), None);
     }
 }
