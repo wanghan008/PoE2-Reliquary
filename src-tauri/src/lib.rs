@@ -4404,6 +4404,13 @@ fn spawn_auto_flask_worker(app_handle: tauri::AppHandle) {
                     continue;
                 }
             };
+            // Avoid even attempting a flask action while another window is focused.
+            // send_flask_key_if_game_focused performs a second foreground/PID check immediately
+            // before SendInput to close the focus-change race.
+            if !poe_game_is_foreground(snapshot.pid) {
+                thread::sleep(Duration::from_millis(150));
+                continue;
+            }
             let now_ms = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
             let life = snapshot.life.map(|v| auto_flask::ResourcePercent {
                 current: u64::from(v.current), maximum: u64::from(v.maximum),
