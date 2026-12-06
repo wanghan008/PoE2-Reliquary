@@ -110,7 +110,7 @@ import {
 } from "./atlas-run-history";
 import "./styles.css";
 import "./runic-theme.css";
-import { DEFAULT_APP_SETTINGS, normalizeAutoFlaskSettings, type AppSettings } from "./app-settings";
+import { DEFAULT_APP_SETTINGS, normalizeAutoFlaskSettings, normalizeLiveNavigationSettings, type AppSettings } from "./app-settings";
 import { TAB_RUNE_ASSETS } from "./rune-assets";
 import {
   shouldAnimateTabTransition,
@@ -5321,6 +5321,33 @@ function renderSettingsPanel() {
           </div>
         </div>
 
+        <section class="settings-field settings-field-wide live-navigation-settings" aria-labelledby="live-navigation-title">
+          <div>
+            <p class="section-label">地图辅助</p>
+            <h3 id="live-navigation-title">实时地图定位与导航</h3>
+            <p>分别控制神庙入口、Ritual 祭坛和 A* 路线的显示偏好。当前版本尚未接入游戏实时地图数据，开关会保存设置，但不会生成真实游戏标记。</p>
+          </div>
+          <label class="settings-field settings-field-toggle">
+            <span><strong>启用地图定位显示</strong><small>总开关。开启后允许显示下方选定的目标与路线（待实时读取器接入）。</small></span>
+            <input data-setting="liveNavigationEnabled" type="checkbox" ${appSettings.liveNavigationEnabled ? "checked" : ""} />
+          </label>
+          <div class="settings-grid">
+            <label class="settings-field settings-field-toggle">
+              <span><strong>神庙入口定位</strong><small>仅显示神庙入口与传送装置，不包含神庙内部房间目标。</small></span>
+              <input data-setting="showTempleEntrance" type="checkbox" ${appSettings.showTempleEntrance ? "checked" : ""} ${appSettings.liveNavigationEnabled ? "" : "disabled"} />
+            </label>
+            <label class="settings-field settings-field-toggle">
+              <span><strong>Ritual 祭坛定位</strong><small>仅显示 Ritual 献祭祭坛，不包含 Atziri、腐化或 Relic。</small></span>
+              <input data-setting="showRitualAltar" type="checkbox" ${appSettings.showRitualAltar ? "checked" : ""} ${appSettings.liveNavigationEnabled ? "" : "disabled"} />
+            </label>
+            <label class="settings-field settings-field-toggle">
+              <span><strong>A* 导航路线</strong><small>显示目标点到玩家位置的规划路线；仅绘制路线，不控制角色移动。</small></span>
+              <input data-setting="showNavigationRoute" type="checkbox" ${appSettings.showNavigationRoute ? "checked" : ""} ${appSettings.liveNavigationEnabled ? "" : "disabled"} />
+            </label>
+          </div>
+          <p class="settings-note">提示：总开关默认关闭。当前仅保存显示偏好；游戏进程读取、目标实时标记和路线叠加仍待后续接入。</p>
+        </section>
+
         <section class="settings-field settings-field-wide auto-flask-settings" aria-labelledby="auto-flask-title">
           <div>
             <p class="section-label">战斗辅助</p>
@@ -5796,6 +5823,7 @@ function readAppSettings(): AppSettings {
       waystoneKey: normalizeShortcutKey(parsed.waystoneKey, DEFAULT_APP_SETTINGS.waystoneKey),
       tradeMod: parsed.tradeMod === "Ctrl" || parsed.tradeMod === "Alt" ? parsed.tradeMod : DEFAULT_APP_SETTINGS.tradeMod,
       tradeKey: normalizeShortcutKey(parsed.tradeKey, DEFAULT_APP_SETTINGS.tradeKey),
+      ...normalizeLiveNavigationSettings(parsed),
       ...normalizeAutoFlaskSettings(parsed),
     };
   } catch {
@@ -6960,6 +6988,15 @@ if (!isListingPreviewWindow && leagueElement) {
       const name = el.dataset.setting!;
       if (name === "discordPresenceEnabled" && el instanceof HTMLInputElement) {
         appSettings.discordPresenceEnabled = el.checked;
+      }
+      if (name === "liveNavigationEnabled" && el instanceof HTMLInputElement) {
+        appSettings.liveNavigationEnabled = el.checked;
+        saveAppSettings();
+        render();
+        return;
+      }
+      if ((name === "showTempleEntrance" || name === "showRitualAltar" || name === "showNavigationRoute") && el instanceof HTMLInputElement) {
+        appSettings[name] = el.checked;
       }
       if (name === "autoFlaskEnabled" && el instanceof HTMLInputElement) {
         appSettings.autoFlaskEnabled = el.checked;
