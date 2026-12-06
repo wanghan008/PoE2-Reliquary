@@ -5,11 +5,12 @@
 //! without a running game. The Windows process reader and game-version validation
 //! will be added only after the source offsets have been audited and verified.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::sync::RwLock;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TargetKind {
     TempleEntrance,
@@ -329,5 +330,191 @@ mod tests {
             TerrainGrid::new(1, 1, vec![6]).unwrap_err(),
             GridError::InvalidTerrainValue { index: 0, value: 6 }
         );
+    }
+}
+
+
+/// User-controlled visibility switches. All switches default to off at runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationSettings {
+    pub enabled: bool,
+    pub temple_entrance_enabled: bool,
+    pub ritual_altar_enabled: bool,
+    pub route_enabled: bool,
+}
+
+impl Default for NavigationSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            temple_entrance_enabled: true,
+            ritual_altar_enabled: true,
+            route_enabled: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayPoint {
+    /// Screen coordinates in logical pixels relative to the overlay window.
+    pub x: f64,
+    pub y: f64,
+    pub label: String,
+    pub kind: TargetKind,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationFrame {
+    pub targets: Vec<OverlayPoint>,
+    pub route: Vec<OverlayPoint>,
+    pub source_ready: bool,
+    pub status: String,
+    pub captured_at_epoch_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationViewState {
+    pub settings: NavigationSettings,
+    pub frame: NavigationFrame,
+    pub visible_targets: Vec<OverlayPoint>,
+    pub visible_route: Vec<OverlayPoint>,
+    pub status: String,
+}
+
+/// Runtime bridge between settings, verified map data and the transparent renderer.
+/// No target is fabricated: until a verified reader publishes a frame, both lists are empty.
+pub struct NavigationRuntime {
+    settings: RwLock<NavigationSettings>,
+    frame: RwLock<NavigationFrame>,
+}
+
+impl Default for NavigationRuntime {
+    fn default() -> Self {
+        Self {
+            settings: RwLock::new(NavigationSettings::default()),
+            frame: RwLock::new(NavigationFrame {
+                status: "等待已验证的实时地图数据".to_string(),
+                ..NavigationFrame::default()
+            }),
+        }
+    }
+}
+
+impl NavigationRuntime {
+    pub fn set_settings(&self, settings: NavigationSettings) -> Result<NavigationViewState, String> {
+        let normalized = NavigationSettings {
+            enabled: settings.enabled,
+            temple_entrance_enabled: settings.temple_entrance_enabled,
+            ritual_altar_enabled: settings.ritual_altar_enabled,
+            route_enabled: settings.route_enabled,
+        };
+        *self.settings.write().map_err(|e| e.to_string())? = normalized;
+        self.view_state()
+    }
+
+    /// Called only by a future verified game-map reader. Invalid coordinates are discarded.
+    pub fn publish_frame(&self, mut frame: NavigationFrame) -> Result<NavigationViewState, String> {
+        frame.targets.retain(valid_overlay_point);
+        frame.route.retain(valid_overlay_point);
+        if frame.targets.len() > 512 { frame.targets.truncate(512); }
+        if frame.route.len() > 4096 { frame.route.truncate(4096); }
+        *self.frame.write().map_err(|e| e.to_string())? = frame;
+        self.view_state()
+    }
+
+    pub fn clear_frame(&self, status: impl Into<String>) -> Result<NavigationViewState, String> {
+        *self.frame.write().map_err(|e| e.to_string())? = NavigationFrame {
+            status: status.into(),
+            ..NavigationFrame::default()
+        };
+        self.view_state()
+    }
+
+    pub fn view_state(&self) -> Result<NavigationViewState, String> {
+        let settings = *self.settings.read().map_err(|e| e.to_string())?;
+        let frame = self.frame.read().map_err(|e| e.to_string())?.clone();
+        let visible_targets = if settings.enabled && frame.source_ready {
+            frame.targets.iter().filter(|point| match point.kind {
+                TargetKind::TempleEntrance => settings.temple_entrance_enabled,
+                TargetKind::RitualAltar => settings.ritual_altar_enabled,
+            }).cloned().collect()
+        } else {
+            Vec::new()
+        };
+        let visible_route = if settings.enabled && settings.route_enabled && frame.source_ready {
+            frame.route.clone()
+        } else {
+            Vec::new()
+        };
+        let status = if !settings.enabled {
+            "地图导航总开关已关闭".to_string()
+        } else if !frame.source_ready {
+            "设置已生效，等待经过验证的游戏地图数据；当前不会显示虚假标记".to_string()
+        } else {
+            frame.status.clone()
+        };
+        Ok(NavigationViewState {
+            settings,
+            frame,
+            visible_targets,
+            visible_route,
+            status,
+        })
+    }
+}
+
+fn valid_overlay_point(point: &OverlayPoint) -> bool {
+    point.x.is_finite() && point.y.is_finite()
+}
+
+#[cfg(test)]
+mod runtime_tests {
+    use super::*;
+
+    fn point(kind: TargetKind, x: f64) -> OverlayPoint {
+        OverlayPoint { x, y: 20.0, label: "目标".into(), kind }
+    }
+
+    #[test]
+    fn settings_filter_each_target_type_and_route_independently() {
+        let runtime = NavigationRuntime::default();
+        runtime.set_settings(NavigationSettings {
+            enabled: true,
+            temple_entrance_enabled: true,
+            ritual_altar_enabled: false,
+            route_enabled: false,
+        }).unwrap();
+        let state = runtime.publish_frame(NavigationFrame {
+            targets: vec![
+                point(TargetKind::TempleEntrance, 10.0),
+                point(TargetKind::RitualAltar, 30.0),
+            ],
+            route: vec![point(TargetKind::TempleEntrance, 15.0)],
+            source_ready: true,
+            status: "ready".into(),
+            captured_at_epoch_ms: 1,
+        }).unwrap();
+        assert_eq!(state.visible_targets.len(), 1);
+        assert_eq!(state.visible_targets[0].kind, TargetKind::TempleEntrance);
+        assert!(state.visible_route.is_empty());
+    }
+
+    #[test]
+    fn never_displays_unverified_frames_or_invalid_coordinates() {
+        let runtime = NavigationRuntime::default();
+        runtime.set_settings(NavigationSettings { enabled: true, ..NavigationSettings::default() }).unwrap();
+        let state = runtime.publish_frame(NavigationFrame {
+            targets: vec![point(TargetKind::TempleEntrance, f64::NAN)],
+            route: vec![],
+            source_ready: false,
+            status: "not verified".into(),
+            captured_at_epoch_ms: 0,
+        }).unwrap();
+        assert!(state.visible_targets.is_empty());
+        assert!(state.visible_route.is_empty());
     }
 }
