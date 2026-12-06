@@ -18,20 +18,20 @@ use serde::{Deserialize, Serialize};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Position, Size, WebviewUrl,
+    Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewUrl,
     WebviewWindowBuilder,
 };
 use thiserror::Error;
 use tokio::sync::{mpsc, Mutex};
 #[cfg(target_os = "windows")]
-use windows_sys::Win32::Foundation::{CloseHandle, HWND, RECT};
+use windows_sys::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    ClientToScreen, EnumWindows, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsWindowVisible,
 };
 
@@ -1814,6 +1814,8 @@ pub fn run() {
             spawn_build_profile_refresh_worker(app_handle.clone(), state.clone());
             spawn_discord_presence_sync_worker(app_handle.clone(), state.clone());
             spawn_global_input_worker(app_handle.clone(), state.clone());
+            #[cfg(target_os = "windows")]
+            spawn_live_navigation_worker(app_handle.clone());
             spawn_window_attachment_worker(app_handle.clone());
             spawn_poe_process_lifecycle_worker(app_handle.clone());
 
@@ -4088,6 +4090,263 @@ fn emit_worker_error(app_handle: &tauri::AppHandle, error: WorkerError) {
     );
 }
 
+
+
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy)]
+struct GameClientBounds {
+    hwnd: HWND,
+    left: i32,
+    top: i32,
+    width: u32,
+    height: u32,
+}
+
+#[cfg(target_os = "windows")]
+struct FindGameWindow {
+    pid: u32,
+    hwnd: HWND,
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn find_game_window_callback(hwnd: HWND, parameter: isize) -> i32 {
+    let state = &mut *(parameter as *mut FindGameWindow);
+    if IsWindowVisible(hwnd) == 0 { return 1; }
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(hwnd, &mut pid);
+    if pid == state.pid {
+        state.hwnd = hwnd;
+        return 0;
+    }
+    1
+}
+
+#[cfg(target_os = "windows")]
+fn game_client_bounds(pid: u32) -> Option<GameClientBounds> {
+    let mut state = FindGameWindow { pid, hwnd: std::ptr::null_mut() };
+    unsafe { EnumWindows(Some(find_game_window_callback), &mut state as *mut _ as isize); }
+    if state.hwnd.is_null() { return None; }
+    let mut rect: RECT = unsafe { std::mem::zeroed() };
+    if unsafe { GetClientRect(state.hwnd, &mut rect) } == 0 { return None; }
+    let mut origin = POINT { x: 0, y: 0 };
+    if unsafe { ClientToScreen(state.hwnd, &mut origin) } == 0 { return None; }
+    let width = rect.right.saturating_sub(rect.left);
+    let height = rect.bottom.saturating_sub(rect.top);
+    if width <= 0 || height <= 0 { return None; }
+    Some(GameClientBounds {
+        hwnd: state.hwnd,
+        left: origin.x,
+        top: origin.y,
+        width: width as u32,
+        height: height as u32,
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn align_live_navigation_overlay(app_handle: &tauri::AppHandle, bounds: GameClientBounds) -> Result<(), String> {
+    let overlay = app_handle.get_webview_window("live-navigation-overlay")
+        .ok_or_else(|| "实时导航叠加窗口不存在".to_string())?;
+    overlay.set_position(Position::Physical(PhysicalPosition::new(bounds.left, bounds.top)))
+        .map_err(|error| error.to_string())?;
+    overlay.set_size(Size::Physical(PhysicalSize::new(bounds.width, bounds.height)))
+        .map_err(|error| error.to_string())?;
+    if GetForegroundWindow() == bounds.hwnd {
+        overlay.show().map_err(|error| error.to_string())?;
+    } else {
+        overlay.hide().map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "windows")]
+fn live_navigation_frame_from_snapshot(
+    snapshot: &legacy_process_reader::ReaderStatus,
+    viewport_width: u32,
+    viewport_height: u32,
+) -> live_navigation::NavigationFrame {
+    use live_navigation::{GridPoint, NavigationFrame, OverlayPoint, TargetKind, TerrainGrid};
+    use legacy_live_reader::{world_to_screen, WorldPosition, WORLD_TO_GRID};
+
+    let now = now_epoch_ms();
+    let mut frame = NavigationFrame {
+        source_ready: false,
+        status: "旧版数据读取成功，正在验证地形、玩家与 Camera 坐标".to_string(),
+        captured_at_epoch_ms: now,
+        ..NavigationFrame::default()
+    };
+    let player = match snapshot.player_world {
+        Some([x, y, z]) if x.is_finite() && y.is_finite() && z.is_finite() => WorldPosition { x, y, z },
+        _ => { frame.status = "玩家 Render 坐标不可用，已清空旧标记".to_string(); return frame; }
+    };
+    let matrix = match snapshot.camera_matrix {
+        Some(matrix) => matrix,
+        None => { frame.status = "Camera 矩阵不可用，已清空旧标记".to_string(); return frame; }
+    };
+    if viewport_width == 0 || viewport_height == 0 {
+        frame.status = "游戏客户区尺寸无效，已清空旧标记".to_string();
+        return frame;
+    }
+    let grid = match TerrainGrid::new(snapshot.terrain_width, snapshot.terrain_height, snapshot.terrain_cells.clone()) {
+        Ok(grid) => grid,
+        Err(_) => { frame.status = "Terrain 网格校验失败，已清空旧标记".to_string(); return frame; }
+    };
+    let player_grid = GridPoint {
+        x: (player.x / WORLD_TO_GRID).round().max(0.0) as usize,
+        y: (player.y / WORLD_TO_GRID).round().max(0.0) as usize,
+    };
+    if player_grid.x >= grid.width() || player_grid.y >= grid.height() {
+        frame.status = "玩家坐标不在 Terrain 网格范围内，已清空旧标记".to_string();
+        return frame;
+    }
+    let player_screen = world_to_screen(player, matrix, viewport_width as f64, viewport_height as f64);
+    if player_screen.is_none() {
+        frame.status = "玩家 Camera 投影无效，已清空旧标记".to_string();
+        return frame;
+    }
+
+    let mut candidates = Vec::new();
+    for entity in &snapshot.entities {
+        let Some(classification) = live_navigation::classify_target(&entity.metadata, "", false) else { continue; };
+        let world = WorldPosition { x: entity.world[0], y: entity.world[1], z: entity.world[2] };
+        let Some((x, y)) = world_to_screen(world, matrix, viewport_width as f64, viewport_height as f64) else { continue; };
+        let target_grid = GridPoint {
+            x: (world.x / WORLD_TO_GRID).round().max(0.0) as usize,
+            y: (world.y / WORLD_TO_GRID).round().max(0.0) as usize,
+        };
+        if target_grid.x >= grid.width() || target_grid.y >= grid.height() { continue; }
+        candidates.push((classification, world, target_grid, x, y));
+        if candidates.len() >= 128 { break; }
+    }
+
+    let mut best_route: Option<(u32, Vec<OverlayPoint>)> = None;
+    for (classification, _world, target_grid, x, y) in candidates.iter() {
+        let kind = classification.kind;
+        frame.targets.push(OverlayPoint {
+            x: *x, y: *y, label: classification.display_label.to_string(), kind,
+        });
+        if let Some(path) = grid.find_path(player_grid, *target_grid, 250_000) {
+            let mut projected = Vec::new();
+            let mut all_valid = true;
+            for cell in path.cells {
+                let point_world = WorldPosition {
+                    x: cell.x as f32 * WORLD_TO_GRID,
+                    y: cell.y as f32 * WORLD_TO_GRID,
+                    z: player.z,
+                };
+                if let Some((px, py)) = world_to_screen(point_world, matrix, viewport_width as f64, viewport_height as f64) {
+                    projected.push(OverlayPoint { x: px, y: py, label: String::new(), kind });
+                } else {
+                    all_valid = false;
+                    break;
+                }
+            }
+            if all_valid && !projected.is_empty() {
+                let cost = path.cost;
+                if best_route.as_ref().map(|(best, _)| cost < *best).unwrap_or(true) {
+                    best_route = Some((cost, projected));
+                }
+            }
+        }
+    }
+    if let Some((_, route)) = best_route { frame.route = route; }
+    frame.source_ready = true;
+    frame.status = format!(
+        "旧版只读配置运行中：实体 {} 个，目标 {} 个；偏移与坐标尚未完成当前客户端实测",
+        snapshot.entities.len(), frame.targets.len()
+    );
+    frame
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_live_navigation_worker(app_handle: tauri::AppHandle) {
+    thread::spawn(move || {
+        let mut session: Option<legacy_process_reader::ReaderSession> = None;
+        loop {
+            let runtime = app_handle.state::<live_navigation::NavigationRuntime>();
+            let settings = runtime.view_state().map(|state| state.settings)
+                .unwrap_or_default();
+            if !settings.enabled {
+                session = None;
+                let _ = publish_live_navigation_frame(
+                    &app_handle, &runtime, live_navigation::NavigationFrame {
+                        status: "地图导航总开关已关闭".to_string(),
+                        ..Default::default()
+                    }
+                );
+                if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
+                    let _ = overlay.hide();
+                }
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
+
+            if session.is_none() {
+                match legacy_process_reader::ReaderSession::attach() {
+                    Ok(attached) => session = Some(attached),
+                    Err(error) => {
+                        let _ = publish_live_navigation_frame(
+                            &app_handle, &runtime, live_navigation::NavigationFrame {
+                                status: format!("等待 PoE2 进程：{:?}；旧标记已清空", error),
+                                ..Default::default()
+                            }
+                        );
+                        if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
+                            let _ = overlay.hide();
+                        }
+                        thread::sleep(Duration::from_secs(2));
+                        continue;
+                    }
+                }
+            }
+
+            let snapshot = match session.as_mut().expect("session attached").read_snapshot() {
+                Ok(snapshot) => snapshot,
+                Err(error) => {
+                    session = None;
+                    let _ = publish_live_navigation_frame(
+                        &app_handle, &runtime, live_navigation::NavigationFrame {
+                            status: format!("实时读取失败：{:?}；旧标记已清空", error),
+                            ..Default::default()
+                        }
+                    );
+                    if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
+                        let _ = overlay.hide();
+                    }
+                    thread::sleep(Duration::from_millis(750));
+                    continue;
+                }
+            };
+
+            let bounds = match game_client_bounds(snapshot.pid) {
+                Some(bounds) => bounds,
+                None => {
+                    let _ = publish_live_navigation_frame(
+                        &app_handle, &runtime, live_navigation::NavigationFrame {
+                            status: "未找到 PoE2 游戏窗口客户区；旧标记已清空".to_string(),
+                            ..Default::default()
+                        }
+                    );
+                    thread::sleep(Duration::from_millis(500));
+                    continue;
+                }
+            };
+            if let Err(error) = align_live_navigation_overlay(&app_handle, bounds) {
+                let _ = publish_live_navigation_frame(
+                    &app_handle, &runtime, live_navigation::NavigationFrame {
+                        status: format!("叠加窗口对齐失败：{}；旧标记已清空", error),
+                        ..Default::default()
+                    }
+                );
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
+
+            let frame = live_navigation_frame_from_snapshot(&snapshot, bounds.width, bounds.height);
+            let _ = publish_live_navigation_frame(&app_handle, &runtime, frame);
+            thread::sleep(Duration::from_millis(500));
+        }
+    });
+}
 
 fn create_live_navigation_overlay_window<R: tauri::Runtime>(
     app: &mut tauri::App<R>,
