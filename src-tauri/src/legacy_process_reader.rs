@@ -281,9 +281,17 @@ mod win {
         std_wstring(h,d+0x08,1024)
     }
 
-    fn read_vital_pool(h: *mut c_void, life_component: u64, offset: u64) -> Option<VitalPool> {
-        if life_component == 0 { return None; }
-        // poe2radar2 legacy profile: VitalStruct Max@+0x2C, Current@+0x30.
+    fn read_vital_pool(
+        h: *mut c_void,
+        life_component: u64,
+        expected_owner: u64,
+        offset: u64,
+    ) -> Option<VitalPool> {
+        if life_component == 0 || expected_owner == 0 { return None; }
+        // poe2radar2 legacy profile: Life.Owner@+0x08. Reject a component
+        // whose owner back-pointer does not match the resolved local player.
+        if ptr(h, life_component + 0x08) != expected_owner { return None; }
+        // VitalStruct Max@+0x2C, Current@+0x30.
         let maximum = u32_at(h, life_component + offset + 0x2C).ok()?;
         let current = u32_at(h, life_component + offset + 0x30).ok()?;
         if maximum == 0 || maximum > 10_000_000 || current > maximum { return None; }
@@ -399,8 +407,8 @@ mod win {
             let life_component = component(self.process.0, player, "Life");
             Ok(PlayerVitalsSnapshot {
                 pid: self.pid,
-                life: read_vital_pool(self.process.0, life_component, 0x1B0),
-                mana: read_vital_pool(self.process.0, life_component, 0x208),
+                life: read_vital_pool(self.process.0, life_component, player, 0x1B0),
+                mana: read_vital_pool(self.process.0, life_component, player, 0x208),
             })
         }
 
@@ -412,8 +420,8 @@ mod win {
             let player_world = entity_world(self.process.0, player);
             let life_component = component(self.process.0, player, "Life");
             // Legacy offsets from poe2radar2 Poe2Offsets.Life (2026-06 profile).
-            let life = read_vital_pool(self.process.0, life_component, 0x1B0);
-            let mana = read_vital_pool(self.process.0, life_component, 0x208);
+            let life = read_vital_pool(self.process.0, life_component, player, 0x1B0);
+            let mana = read_vital_pool(self.process.0, life_component, player, 0x208);
             let camera_matrix = read_camera_matrix(self.process.0, igs);
             let (terrain_width, terrain_height, terrain_cells) = read_terrain(self.process.0, area)?;
             let entities = read_awake_entities(self.process.0, area);
