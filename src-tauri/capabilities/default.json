@@ -2,7 +2,10 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default desktop permissions for the Reliquary transparent overlay.",
-  "windows": ["main"],
+  "windows": [
+    "main",
+    "live-navigation-overlay"
+  ],
   "permissions": [
     "core:default",
     "core:event:allow-listen",
