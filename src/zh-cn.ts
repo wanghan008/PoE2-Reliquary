@@ -73,7 +73,7 @@ const TEXT: Record<string, string> = {
   "No campaign checklist for this zone.": "当前区域没有剧情清单。",
   "No pinned or due notes.": "没有置顶或到期的备忘事项。",
   "Mark note complete": "标记备忘事项为完成", "Done": "完成",
-  "checked": "已勾选", "Campaign": "剧情", "LIST": "清单",
+  "checked": "已勾选", "LIST": "清单",
   "Discord Rich Presence": "Discord 游戏状态显示",
   "Enable Discord Rich Presence": "启用 Discord 游戏状态显示",
   "Off": "关闭", "On": "开启",
