@@ -22,7 +22,7 @@ describe("default app settings", () => {
   });
 
   it("normalizes legacy and malformed persisted settings safely", () => {
-    expect(normalizeAutoFlaskSettings({ autoFlaskEnabled: true, autoLifeFlaskThreshold: 150, autoLifeFlaskSlot: "F1" })).toEqual({
+    expect(normalizeAutoFlaskSettings({ autoFlaskEnabled: true, autoLifeFlaskThreshold: 150, autoLifeFlaskSlot: "F1" as unknown as "1" })).toEqual({
       autoFlaskEnabled: true,
       autoLifeFlaskEnabled: false,
       autoLifeFlaskThreshold: 99,
