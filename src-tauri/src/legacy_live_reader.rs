@@ -154,6 +154,37 @@ pub fn grid_to_overlay(
     (x.is_finite() && y.is_finite()).then_some((x, y))
 }
 
+/// Project a game-world coordinate with the same row-major Camera matrix math used by
+/// poe2radar2's overlay. Width/height must be the actual game client viewport in logical pixels.
+/// The caller must also align the transparent overlay window to that same client rectangle.
+pub fn world_to_screen(
+    world: WorldPosition,
+    matrix: [f32; 16],
+    viewport_width: f64,
+    viewport_height: f64,
+) -> Option<(f64, f64)> {
+    if !world.x.is_finite() || !world.y.is_finite() || !world.z.is_finite()
+        || !viewport_width.is_finite() || !viewport_height.is_finite()
+        || viewport_width <= 0.0 || viewport_height <= 0.0
+        || matrix.iter().any(|value| !value.is_finite())
+    {
+        return None;
+    }
+    // Same row-major transform as Radar OverlayRenderer.DrawNameplates:
+    // clip = world * M; divide x/y by w; map NDC [-1,1] to client pixels.
+    let x = world.x * matrix[0] + world.y * matrix[4] + world.z * matrix[8] + matrix[12];
+    let y = world.x * matrix[1] + world.y * matrix[5] + world.z * matrix[9] + matrix[13];
+    let w = world.x * matrix[3] + world.y * matrix[7] + world.z * matrix[11] + matrix[15];
+    if !w.is_finite() || w <= 0.0001 { return None; }
+    let sx = (x / w / 2.0 + 0.5) as f64 * viewport_width;
+    let sy = (0.5 - y / w / 2.0) as f64 * viewport_height;
+    if sx.is_finite() && sy.is_finite() && sx >= 0.0 && sx <= viewport_width && sy >= 0.0 && sy <= viewport_height {
+        Some((sx, sy))
+    } else {
+        None
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LegacyReaderDiagnostics {
@@ -207,6 +238,22 @@ mod tests {
     fn world_to_grid_uses_radar_ratio() {
         let p = world_to_grid(WorldPosition { x: WORLD_TO_GRID * 23.0, y: 0.0, z: 0.0 }).unwrap();
         assert!((p.x - 23.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn camera_projection_matches_radar_clip_space_mapping() {
+        let identity = [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, 1.0, 0.0,
+            0.0, 0.0, 0.0, 1.0,
+        ];
+        assert_eq!(
+            world_to_screen(WorldPosition { x: 0.0, y: 0.0, z: 0.0 }, identity, 1920.0, 1080.0),
+            Some((960.0, 540.0))
+        );
+        assert!(world_to_screen(WorldPosition { x: 0.0, y: 0.0, z: 0.0 }, identity, 0.0, 1080.0).is_none());
+        assert!(world_to_screen(WorldPosition { x: 2.0, y: 0.0, z: 0.0 }, identity, 1920.0, 1080.0).is_none());
     }
 
     #[test]
