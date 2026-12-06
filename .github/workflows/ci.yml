@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/simplified-chinese-ui
+      - feat/live-temple-ritual-navigation
   pull_request:
     branches:
       - main
