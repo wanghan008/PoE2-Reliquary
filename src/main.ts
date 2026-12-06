@@ -5370,10 +5370,12 @@ function renderSettingsPanel() {
               <span><strong>生命药剂</strong><small>生命值低于阈值时使用指定槽位。</small></span>
               <input data-setting="autoLifeFlaskEnabled" type="checkbox" ${appSettings.autoLifeFlaskEnabled ? "checked" : ""} ${appSettings.autoFlaskEnabled ? "" : "disabled"} />
             </label>
-            <label class="settings-field">
-              <span><strong>生命触发阈值</strong><small>当前生命百分比。</small></span>
-              <input data-setting="autoLifeFlaskThreshold" type="range" min="1" max="99" step="1" value="${appSettings.autoLifeFlaskThreshold}" />
-              <output data-setting-output="autoLifeFlaskThreshold">${appSettings.autoLifeFlaskThreshold}%</output>
+            <label class="settings-field auto-flask-select-field">
+              <span><strong>生命触发阈值</strong><small>生命值低于该百分比时触发。</small></span>
+              <select data-setting="autoLifeFlaskThreshold" aria-label="生命药剂触发阈值">
+                ${Array.from({ length: 19 }, (_, index) => (index + 1) * 5).map((value) => `<option value="${value}"${appSettings.autoLifeFlaskThreshold === value ? " selected" : ""}>${value}%</option>`).join("")}
+                ${appSettings.autoLifeFlaskThreshold % 5 !== 0 ? `<option value="${appSettings.autoLifeFlaskThreshold}" selected>${appSettings.autoLifeFlaskThreshold}%（自定义）</option>` : ""}
+              </select>
             </label>
             <label class="settings-field">
               <span><strong>生命药剂槽位</strong></span>
@@ -5383,10 +5385,12 @@ function renderSettingsPanel() {
               <span><strong>魔力药剂</strong><small>魔力值低于阈值时使用指定槽位。</small></span>
               <input data-setting="autoManaFlaskEnabled" type="checkbox" ${appSettings.autoManaFlaskEnabled ? "checked" : ""} ${appSettings.autoFlaskEnabled ? "" : "disabled"} />
             </label>
-            <label class="settings-field">
-              <span><strong>魔力触发阈值</strong><small>当前魔力百分比。</small></span>
-              <input data-setting="autoManaFlaskThreshold" type="range" min="1" max="99" step="1" value="${appSettings.autoManaFlaskThreshold}" />
-              <output data-setting-output="autoManaFlaskThreshold">${appSettings.autoManaFlaskThreshold}%</output>
+            <label class="settings-field auto-flask-select-field">
+              <span><strong>魔力触发阈值</strong><small>魔力值低于该百分比时触发。</small></span>
+              <select data-setting="autoManaFlaskThreshold" aria-label="魔力药剂触发阈值">
+                ${Array.from({ length: 19 }, (_, index) => (index + 1) * 5).map((value) => `<option value="${value}"${appSettings.autoManaFlaskThreshold === value ? " selected" : ""}>${value}%</option>`).join("")}
+                ${appSettings.autoManaFlaskThreshold % 5 !== 0 ? `<option value="${appSettings.autoManaFlaskThreshold}" selected>${appSettings.autoManaFlaskThreshold}%（自定义）</option>` : ""}
+              </select>
             </label>
             <label class="settings-field">
               <span><strong>魔力药剂槽位</strong></span>
