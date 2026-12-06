@@ -5345,7 +5345,8 @@ function renderSettingsPanel() {
               <input data-setting="showNavigationRoute" type="checkbox" ${appSettings.showNavigationRoute ? "checked" : ""} ${appSettings.liveNavigationEnabled ? "" : "disabled"} />
             </label>
           </div>
-          <p class="settings-note">提示：总开关默认关闭。当前仅保存显示偏好；游戏进程读取、目标实时标记和路线叠加仍待后续接入。</p>
+          <p class="settings-note">提示：总开关默认关闭。实时读取器尚未提供经过验证的地图数据，因此暂时不会显示标记或路线。</p>
+          <p class="settings-note" data-live-navigation-status>正在连接导航服务…</p>
         </section>
 
         <section class="settings-field settings-field-wide auto-flask-settings" aria-labelledby="auto-flask-title">
@@ -5842,6 +5843,19 @@ function normalizeShortcutKey(value: unknown, fallback: string) {
 
 function isSupportedShortcutKey(key: string) {
   return key.length === 1 && ((key >= "A" && key <= "Z") || (key >= "0" && key <= "9"));
+}
+
+
+function syncLiveNavigationSettings() {
+  void invoke<{ status: string }>("set_live_navigation_settings", {
+    enabled: appSettings.liveNavigationEnabled,
+    templeEntranceEnabled: appSettings.showTempleEntrance,
+    ritualAltarEnabled: appSettings.showRitualAltar,
+    routeEnabled: appSettings.showNavigationRoute,
+  }).then((view) => {
+    const status = root?.querySelector<HTMLElement>("[data-live-navigation-status]");
+    if (status) status.textContent = view.status;
+  }).catch((error) => pushStatus("navigation", String(error)));
 }
 
 function saveAppSettings() {
@@ -6992,11 +7006,13 @@ if (!isListingPreviewWindow && leagueElement) {
       if (name === "liveNavigationEnabled" && el instanceof HTMLInputElement) {
         appSettings.liveNavigationEnabled = el.checked;
         saveAppSettings();
+        syncLiveNavigationSettings();
         render();
         return;
       }
       if ((name === "showTempleEntrance" || name === "showRitualAltar" || name === "showNavigationRoute") && el instanceof HTMLInputElement) {
         appSettings[name] = el.checked;
+        syncLiveNavigationSettings();
       }
       if (name === "autoFlaskEnabled" && el instanceof HTMLInputElement) {
         appSettings.autoFlaskEnabled = el.checked;
@@ -7558,6 +7574,8 @@ if (!isListingPreviewWindow && leagueElement) {
       render();
     })
     .catch((error) => pushStatus("hazards", String(error)));
+
+  syncLiveNavigationSettings();
 
   invoke<AppState>("get_app_state")
     .then((initialState) => {
