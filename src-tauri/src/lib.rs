@@ -31,9 +31,15 @@ use windows_sys::Win32::System::Threading::{
 };
 #[cfg(target_os = "windows")]
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    ClientToScreen, EnumWindows, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
+    EnumWindows, GetClientRect, GetForegroundWindow, GetWindowRect, GetWindowTextLengthW, GetWindowTextW,
     GetWindowThreadProcessId, IsWindowVisible,
 };
+
+#[cfg(target_os = "windows")]
+#[link(name = "user32")]
+extern "system" {
+    fn ClientToScreen(hwnd: HWND, point: *mut POINT) -> i32;
+}
 
 mod build_profile;
 pub mod debug_log;
@@ -4150,7 +4156,7 @@ fn align_live_navigation_overlay(app_handle: &tauri::AppHandle, bounds: GameClie
         .map_err(|error| error.to_string())?;
     overlay.set_size(Size::Physical(PhysicalSize::new(bounds.width, bounds.height)))
         .map_err(|error| error.to_string())?;
-    if GetForegroundWindow() == bounds.hwnd {
+    if unsafe { GetForegroundWindow() } == bounds.hwnd {
         overlay.show().map_err(|error| error.to_string())?;
     } else {
         overlay.hide().map_err(|error| error.to_string())?;
@@ -4164,7 +4170,7 @@ fn live_navigation_frame_from_snapshot(
     viewport_width: f64,
     viewport_height: f64,
 ) -> live_navigation::NavigationFrame {
-    use live_navigation::{GridPoint, NavigationFrame, OverlayPoint, TargetKind, TerrainGrid};
+    use live_navigation::{GridPoint, NavigationFrame, OverlayPoint, TerrainGrid};
     use legacy_live_reader::{world_to_screen, WorldPosition, WORLD_TO_GRID};
 
     let now = now_epoch_ms();
@@ -4182,7 +4188,7 @@ fn live_navigation_frame_from_snapshot(
         Some(matrix) => matrix,
         None => { frame.status = "Camera 矩阵不可用，已清空旧标记".to_string(); return frame; }
     };
-    if viewport_width == 0 || viewport_height == 0 {
+    if viewport_width == 0.0 || viewport_height == 0.0 {
         frame.status = "游戏客户区尺寸无效，已清空旧标记".to_string();
         return frame;
     }
