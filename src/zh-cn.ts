@@ -164,15 +164,12 @@ const TEXT: Record<string, string> = {
   "Copies the hovered waystone into Atlas and arms it for the next map. It does not replace the item scan card.": "将鼠标悬停的地图石复制到异界地图页，并为下一张地图做好准备。此操作不会替换物品扫描卡片。",
   "Trade Search Hotkey": "交易搜索快捷键",
   "Copies the hovered item into the trade search.": "将鼠标悬停的物品复制到交易搜索。",
-  "Discord Rich Presence": "Discord 游戏状态显示",
   "Visual Settings": "视觉设置", "Reset visuals": "重置外观",
   "Example: fortress path east, skip chilled ground maps, save logbooks for later.": "例如：堡垒路线向东，跳过冰缓地面地图，日志留待之后使用。",
   "No active map": "当前没有激活的地图",
   "No recognized map modifier lines yet.": "尚未识别到地图词缀。",
-  "Build-breaking": "构筑致命", "player-risk": "玩家风险", "monster-risk": "怪物风险",
   "reward": "奖励", "warnings": "条警告", "warning": "警告", "danger": "危险",
   "Risk:": "风险：", "Waypoint": "传送点",
-  "Sources": "数据来源", "No cached snapshot loaded yet.": "尚未加载缓存快照。",
   "Quality summary waiting for source-truth refresh.": "等待刷新权威数据质量摘要。",
   "Cache path appears once the adapter writes its snapshot.": "适配器写入快照后将在此显示缓存路径。",
   "Log path loading...": "正在加载日志路径...",
@@ -181,11 +178,7 @@ const TEXT: Record<string, string> = {
 };
 
 const ATTRIBUTES: Record<string, string> = {
-  "PoE.ninja character URL": "PoE.ninja 角色链接",
-  "PoB export code or readable build text": "PoB 导出代码或可读的角色配置文本",
   "Search exchange items": "搜索兑换物品",
-  "Enable Discord Rich Presence": "启用 Discord 游戏状态显示",
-  "Mark note complete": "标记备忘事项为完成",
   "Clickable item specifications": "可点击的物品属性",
 };
 
