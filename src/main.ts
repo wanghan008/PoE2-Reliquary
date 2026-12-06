@@ -7074,6 +7074,9 @@ if (!isListingPreviewWindow && leagueElement) {
         const slot = el.value;
         if (["1", "2", "3", "4", "5"].includes(slot)) appSettings[name] = slot as "1" | "2" | "3" | "4" | "5";
       }
+      if (name === "autoLifeFlaskThreshold" || name === "autoManaFlaskThreshold") {
+        appSettings[name] = clampNumber(Number(el.value), 1, 99, DEFAULT_APP_SETTINGS[name]);
+      }
       if (name === "autoFlaskMinIntervalMs") {
         appSettings.autoFlaskMinIntervalMs = clampNumber(Number(el.value), 250, 30000, DEFAULT_APP_SETTINGS.autoFlaskMinIntervalMs);
       }
