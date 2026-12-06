@@ -4093,7 +4093,9 @@ fn create_live_navigation_overlay_window<R: tauri::Runtime>(
     if app.get_webview_window("live-navigation-overlay").is_some() {
         return Ok(());
     }
-    let monitor = app.primary_monitor()?.ok_or("primary monitor is unavailable")?;
+    let monitor = app.primary_monitor()?.ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::NotFound, "primary monitor is unavailable")
+    })?;
     let scale = monitor.scale_factor();
     let position = monitor.position();
     let size = monitor.size();
