@@ -32,7 +32,7 @@ mod win {
     }
 
     #[link(name = "kernel32")]
-    unsafe extern "system" {
+    extern "system" {
         fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
         fn ReadProcessMemory(process: *mut c_void, base: *const c_void, buffer: *mut c_void, size: usize, read: *mut usize) -> i32;
         fn CloseHandle(handle: *mut c_void) -> i32;
@@ -188,8 +188,8 @@ mod win {
             let e=bfirst+i*0x10; let name=ptr(h,e);
             let index=i32_at(h,e+8).unwrap_or(-1);
             if index<0 || (index as u64)>=(last-first)/8 {continue}
-            if name!=0 && utf16_at(h,name,32).is_empty() {
-                // Component names are UTF-8. Read bytes directly.
+            if name!=0 {
+                // Component names are UTF-8 byte strings, not UTF-16.
                 let mut raw=[0u8;32];
                 if read_exact(h,name,&mut raw).is_ok() {
                     let end=raw.iter().position(|b|*b==0).unwrap_or(raw.len());
