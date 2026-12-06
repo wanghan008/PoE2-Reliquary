@@ -1677,6 +1677,19 @@ fn get_live_navigation_state(
     runtime.view_state()
 }
 
+
+/// Publish a verified reader frame to the live overlay. The caller must set source_ready
+/// only after game-version, map-layout and coordinate-transform validation have passed.
+pub fn publish_live_navigation_frame(
+    app_handle: &tauri::AppHandle,
+    runtime: &live_navigation::NavigationRuntime,
+    frame: live_navigation::NavigationFrame,
+) -> Result<(), String> {
+    let view = runtime.publish_frame(frame)?;
+    app_handle.emit_to("live-navigation-overlay", "navigation://view-state", &view)
+        .map_err(|error| error.to_string())
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -2254,6 +2267,11 @@ fn spawn_poe_process_lifecycle_worker(app_handle: tauri::AppHandle) {
                 match action {
                     PoeLifecycleAction::Suspend => {
                         POE_RUNTIME_ACTIVE.store(false, Ordering::SeqCst);
+                        if let Some(runtime) = app_handle.try_state::<live_navigation::NavigationRuntime>() {
+                            if let Ok(view) = runtime.clear_frame("PoE2 已退出，已清除旧地图坐标") {
+                                let _ = app_handle.emit_to("live-navigation-overlay", "navigation://view-state", &view);
+                            }
+                        }
                         {
                             let mut locked_state = state.lock().await;
                             locked_state.current_listing_preview = None;
