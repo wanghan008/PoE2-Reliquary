@@ -54,6 +54,8 @@ mod win {
         pub in_game_state: u64,
         pub area_instance: u64,
         pub local_player: u64,
+        pub life: Option<VitalPool>,
+        pub mana: Option<VitalPool>,
         pub player_world: Option<[f32; 3]>,
         /// Raw row-major 4x4 matrix copied from the legacy Camera object; not yet calibrated
         /// against the Reliquary overlay viewport, so it is diagnostic data only.
@@ -63,6 +65,14 @@ mod win {
         pub terrain_cells: Vec<u8>,
         pub entities: Vec<LiveEntity>,
         pub status: String,
+    }
+
+    /// Legacy poe2radar2 VitalStruct values. These offsets are compatibility
+    /// data only and must be compared with the in-game HUD before automation.
+    #[derive(Debug, Clone, Copy)]
+    pub struct VitalPool {
+        pub current: u32,
+        pub maximum: u32,
     }
 
     #[derive(Debug, Clone)]
@@ -264,6 +274,15 @@ mod win {
         std_wstring(h,d+0x08,1024)
     }
 
+    fn read_vital_pool(h: *mut c_void, life_component: u64, offset: u64) -> Option<VitalPool> {
+        if life_component == 0 { return None; }
+        // poe2radar2 legacy profile: VitalStruct Max@+0x2C, Current@+0x30.
+        let maximum = u32_at(h, life_component + offset + 0x2C).ok()?;
+        let current = u32_at(h, life_component + offset + 0x30).ok()?;
+        if maximum == 0 || maximum > 10_000_000 || current > maximum { return None; }
+        Some(VitalPool { current, maximum })
+    }
+
     fn entity_world(h:*mut c_void, entity:u64)->Option<[f32;3]>{
         let r=component(h,entity,"Render"); if r==0{return None}
         let mut b=[0u8;12]; read_exact(h,r+0x138,&mut b).ok()?;
@@ -372,6 +391,10 @@ mod win {
             let game_state = ptr(self.process.0, self.game_state_slot);
             if game_state == 0 { return Err(ReaderError::NotInGame); }
             let player_world = entity_world(self.process.0, player);
+            let life_component = component(self.process.0, player, "Life");
+            // Legacy offsets from poe2radar2 Poe2Offsets.Life (2026-06 profile).
+            let life = read_vital_pool(self.process.0, life_component, 0x1B0);
+            let mana = read_vital_pool(self.process.0, life_component, 0x208);
             let camera_matrix = read_camera_matrix(self.process.0, igs);
             let (terrain_width, terrain_height, terrain_cells) = read_terrain(self.process.0, area)?;
             let entities = read_awake_entities(self.process.0, area);
@@ -383,6 +406,8 @@ mod win {
                 in_game_state: igs,
                 area_instance: area,
                 local_player: player,
+                life,
+                mana,
                 player_world,
                 camera_matrix,
                 terrain_width,
