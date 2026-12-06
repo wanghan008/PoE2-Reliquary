@@ -236,6 +236,11 @@ function translateString(value: string): string {
   next = next.replace(/Loaded (\d+) more listings/g, "已加载 $1 条更多挂单");
   next = next.replace(/Trade league set to (.+)/g, "交易赛季已设置为 $1");
   next = next.replace(/click passthrough failed:/g, "鼠标点击穿透失败：");
+  next = next.replace(/Cached (.+) overview synced for (.+)\./g, "已同步$1概览，物品：$2。");
+  next = next.replace(/Cached (.+) overview loaded\. (.+) was not found in the current snapshot\./g, "已加载$1概览。当前快照中未找到$2。");
+  next = next.replace(/(.+) does not currently expose a live PoE\.ninja PoE2 exchange feed\./g, "$1目前没有可用的 PoE.ninja PoE2 兑换数据源。");
+  next = next.replace(/unknown exchange category: (.+)/g, "未知兑换类别：$1");
+  next = next.replace(/Prices in (.+) equivalent/g, "以$1计价");
   next = next.replace(/Loading (.+) overview\.\.\./g, "正在加载$1概览...");
   next = next.replace(/Refreshing trade search for (\d+) hard filters? \((\d+) selected\)\.\.\./g, "正在刷新交易搜索：$1 个强制条件（已选择 $2 个）...");
   next = next.replace(/Refreshing trade search without selected filters\.\.\./g, "正在刷新交易搜索（未选择筛选条件）...");
