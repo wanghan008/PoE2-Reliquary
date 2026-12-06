@@ -55,6 +55,9 @@ mod win {
         pub area_instance: u64,
         pub local_player: u64,
         pub player_world: Option<[f32; 3]>,
+        /// Raw row-major 4x4 matrix copied from the legacy Camera object; not yet calibrated
+        /// against the Reliquary overlay viewport, so it is diagnostic data only.
+        pub camera_matrix: Option<[f32; 16]>,
         pub terrain_width: usize,
         pub terrain_height: usize,
         pub terrain_cells: Vec<u8>,
@@ -272,6 +275,24 @@ mod win {
         if v.iter().all(|x|x.is_finite() && x.abs()<10_000_000.0) {Some(v)} else {None}
     }
 
+    fn read_camera_matrix(h: *mut c_void, in_game_state: u64) -> Option<[f32; 16]> {
+        // Radar Poe2Offsets: InGameState.Camera=0x378, Camera.WorldToScreenMatrix=0x1A0.
+        let camera = ptr(h, in_game_state + 0x378);
+        if camera == 0 { return None; }
+        let mut bytes = [0u8; 64];
+        read_exact(h, camera + 0x1A0, &mut bytes).ok()?;
+        let mut matrix = [0.0f32; 16];
+        for (index, chunk) in bytes.chunks_exact(4).enumerate() {
+            matrix[index] = f32::from_le_bytes(chunk.try_into().ok()?);
+        }
+        if matrix.iter().all(|value| value.is_finite() && value.abs() < 1.0e8)
+            && matrix.iter().any(|value| value.abs() > 1.0e-8) {
+            Some(matrix)
+        } else {
+            None
+        }
+    }
+
     fn read_terrain(h:*mut c_void, area:u64)->Result<(usize,usize,Vec<u8>),ReaderError>{
         let t=area+0x8d0; let first=ptr(h,t+0xd0); let last=ptr(h,t+0xd8);
         let bpr=i32_at(h,t+0x130).map_err(|_|ReaderError::InvalidTerrain)?;
@@ -329,9 +350,10 @@ mod win {
         if validated.len()!=1 { return Err(ReaderError::NoUniqueGameState); }
         let (_slot,gs,igs,area,player)=validated[0];
         let world=entity_world(process.0,player);
+        let camera_matrix=read_camera_matrix(process.0,igs);
         let (w,h,cells)=read_terrain(process.0,area)?;
         let entities=read_awake_entities(process.0,area);
-        Ok(ReaderStatus{pid,module_base:base,module_size:size,game_state:gs,in_game_state:igs,area_instance:area,local_player:player,player_world:world,terrain_width:w,terrain_height:h,terrain_cells:cells,entities,status:"旧版只读数据已读取；版本与坐标投影仍待实机校验".into()})
+        Ok(ReaderStatus{pid,module_base:base,module_size:size,game_state:gs,in_game_state:igs,area_instance:area,local_player:player,player_world:world,camera_matrix,terrain_width:w,terrain_height:h,terrain_cells:cells,entities,status:"旧版只读数据已读取；版本与坐标投影仍待实机校验".into()})
     }
 }
 
