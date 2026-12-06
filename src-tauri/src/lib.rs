@@ -45,6 +45,7 @@ mod macros;
 mod map_context;
 pub mod live_navigation;
 pub mod legacy_live_reader;
+pub mod legacy_process_reader;
 pub mod auto_flask;
 pub mod auto_flask_reader;
 mod map_ocr;
