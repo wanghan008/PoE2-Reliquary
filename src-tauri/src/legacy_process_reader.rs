@@ -182,7 +182,7 @@ mod win {
 
     fn scan_game_state_slots(image: &[u8], base: u64) -> Result<Vec<u64>, ReaderError> {
         // Full GameHelper2/Radar signature; the jnz displacement and call target are wildcards.
-        const PATTERN: [Option<u8>; 30] = [
+        const PATTERN: [Option<u8>; 31] = [
             Some(0x48), Some(0x39), Some(0x2d), None, None, None, None,
             Some(0x0f), Some(0x85), None, None, None, None,
             Some(0xb9), None, None, None, None,
