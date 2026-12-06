@@ -4169,6 +4169,7 @@ fn align_live_navigation_overlay(app_handle: &tauri::AppHandle, bounds: GameClie
 #[cfg(target_os = "windows")]
 fn live_navigation_frame_from_snapshot(
     snapshot: &legacy_process_reader::ReaderStatus,
+    settings: live_navigation::NavigationSettings,
     viewport_width: f64,
     viewport_height: f64,
 ) -> live_navigation::NavigationFrame {
@@ -4240,14 +4241,26 @@ fn live_navigation_frame_from_snapshot(
     candidates.sort_by_key(|(_, _, point, _, _)| {
         player_grid.x.abs_diff(point.x).saturating_add(player_grid.y.abs_diff(point.y))
     });
-    let mut best_route: Option<(u32, Vec<OverlayPoint>)> = None;
-    // Keep each polling tick bounded: attempt the eight nearest classified targets only.
-    for (classification, _world, target_grid, x, y) in candidates.iter().take(8) {
-        let kind = classification.kind;
+    for (classification, _world, _target_grid, x, y) in &candidates {
         frame.targets.push(OverlayPoint {
-            x: *x, y: *y, label: classification.display_label.to_string(), kind,
+            x: *x, y: *y, label: classification.display_label.to_string(), kind: classification.kind,
         });
-        if let Some(path) = grid.find_path(player_grid, *target_grid, 250_000) {
+    }
+
+    let mut best_route: Option<(u32, Vec<OverlayPoint>)> = None;
+    if settings.route_enabled {
+        // Keep each polling tick bounded: try the eight nearest targets whose own category is enabled.
+        let mut attempts = 0usize;
+        for (classification, _world, target_grid, _x, _y) in candidates.iter() {
+            let category_enabled = match classification.kind {
+                live_navigation::TargetKind::TempleEntrance => settings.temple_entrance_enabled,
+                live_navigation::TargetKind::RitualAltar => settings.ritual_altar_enabled,
+            };
+            if !category_enabled { continue; }
+            if attempts >= 8 { break; }
+            attempts += 1;
+            let kind = classification.kind;
+            if let Some(path) = grid.find_path(player_grid, *target_grid, 250_000) {
             let mut projected = Vec::new();
             let mut all_valid = true;
             for cell in path.cells {
@@ -4271,6 +4284,7 @@ fn live_navigation_frame_from_snapshot(
             }
         }
     }
+    }
     if let Some((_, route)) = best_route { frame.route = route; }
     frame.source_ready = true;
     frame.status = format!(
@@ -4284,24 +4298,29 @@ fn live_navigation_frame_from_snapshot(
 fn spawn_live_navigation_worker(app_handle: tauri::AppHandle) {
     thread::spawn(move || {
         let mut session: Option<legacy_process_reader::ReaderSession> = None;
+        let mut disabled_state_published = false;
         loop {
             let runtime = app_handle.state::<live_navigation::NavigationRuntime>();
             let settings = runtime.view_state().map(|state| state.settings)
                 .unwrap_or_default();
             if !settings.enabled {
                 session = None;
-                let _ = publish_live_navigation_frame(
-                    &app_handle, &runtime, live_navigation::NavigationFrame {
-                        status: "地图导航总开关已关闭".to_string(),
-                        ..Default::default()
+                if !disabled_state_published {
+                    let _ = publish_live_navigation_frame(
+                        &app_handle, &runtime, live_navigation::NavigationFrame {
+                            status: "地图导航总开关已关闭".to_string(),
+                            ..Default::default()
+                        }
+                    );
+                    if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
+                        let _ = overlay.hide();
                     }
-                );
-                if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
-                    let _ = overlay.hide();
+                    disabled_state_published = true;
                 }
                 thread::sleep(Duration::from_millis(500));
                 continue;
             }
+            disabled_state_published = false;
 
             if session.is_none() {
                 match legacy_process_reader::ReaderSession::attach() {
@@ -4375,6 +4394,7 @@ fn spawn_live_navigation_worker(app_handle: tauri::AppHandle) {
             // remains physical-pixel aligned to the game's client rectangle.
             let frame = live_navigation_frame_from_snapshot(
                 &snapshot,
+                settings,
                 bounds.width as f64 / scale,
                 bounds.height as f64 / scale,
             );
