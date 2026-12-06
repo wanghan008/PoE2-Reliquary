@@ -9,6 +9,10 @@ export type AppSettings = {
   waystoneKey: string;
   tradeMod: "Ctrl" | "Alt";
   tradeKey: string;
+  liveNavigationEnabled: boolean;
+  showTempleEntrance: boolean;
+  showRitualAltar: boolean;
+  showNavigationRoute: boolean;
   autoFlaskEnabled: boolean;
   autoLifeFlaskEnabled: boolean;
   autoLifeFlaskThreshold: number;
@@ -30,6 +34,11 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   waystoneKey: "W",
   tradeMod: "Alt",
   tradeKey: "D",
+  // Live navigation display preferences are opt-in until a verified live reader is connected.
+  liveNavigationEnabled: false,
+  showTempleEntrance: true,
+  showRitualAltar: true,
+  showNavigationRoute: true,
   // Safety: automatic flask use is always opt-in, including per-resource switches.
   autoFlaskEnabled: false,
   autoLifeFlaskEnabled: false,
@@ -41,7 +50,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoFlaskMinIntervalMs: 1500,
 };
 
-export function normalizeAutoFlaskSettings(settings: Partial<AppSettings>): Pick<
+export function normalizeLiveNavigationSettings(settings: Partial<AppSettings>): Pick<AppSettings,\n  | "liveNavigationEnabled"\n  | "showTempleEntrance"\n  | "showRitualAltar"\n  | "showNavigationRoute"\n> {\n  return {\n    liveNavigationEnabled: settings.liveNavigationEnabled === true,\n    showTempleEntrance: settings.showTempleEntrance !== false,\n    showRitualAltar: settings.showRitualAltar !== false,\n    showNavigationRoute: settings.showNavigationRoute !== false,\n  };\n}\n\nexport function normalizeAutoFlaskSettings(settings: Partial<AppSettings>): Pick<
   AppSettings,
   | "autoFlaskEnabled"
   | "autoLifeFlaskEnabled"
