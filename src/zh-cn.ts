@@ -174,29 +174,21 @@ const TEXT: Record<string, string> = {
 
   // Window chrome, modal/preview controls, tooltips and accessibility text.
   "Trade league": "交易赛季", "Line mode": "精简模式", "Exit": "退出",
-  "Overlay panels": "悬浮面板", "Mark note complete": "标记备忘事项为完成",
-
-
-  "Clickable item specifications": "可点击的物品属性",
+  "Overlay panels": "悬浮面板", "Clickable item specifications": "可点击的物品属性",
 
   "Copy a stash pricing note from the median estimate": "复制基于中位数估价的仓库备注",
   "Open latest filtered search": "打开最近一次筛选搜索",
   "Filter listings by buyout price mode": "按一口价模式筛选挂单",
   "Normalize listing prices into currency": "将挂单价格换算为指定货币",
   "Listed time": "上架时间", "Exchange pricing is not wired yet": "兑换物品估价功能尚未接入",
- "Minimum value": "最小值",
-  "Maximum value": "最大值", "MAX": "最大值",
-  "Click to inspect this exact listing": "点击查看这条挂单的详细信息",
-  "Search exchange items": "搜索兑换物品",
-  "Search items...": "搜索物品...", "Task, link, or reminder...": "任务、链接或提醒...",
-  "Optional link": "可选链接", "Checklist lines, one per row": "清单内容，每行一项",
-  "Toggle note": "切换备忘完成状态", "Checklist progress": "清单进度",
+ "Search exchange items": "搜索兑换物品",
+  "Checklist progress": "清单进度",
 
 
   "Remove from Favorites": "从收藏中移除", "Pin to Favorites": "添加到收藏",
-  "Pinned": "已收藏", "Pin": "收藏", "Soon": "即将推出",
+  "Soon": "即将推出",
   "Prices in": "价格单位：", "equivalent": "等价",
-  "Waypoint": "传送点", "Trade league set to": "交易赛季已设置为",
+  "Trade league set to": "交易赛季已设置为",
   "Cannot pin until this exchange category has cached data.": "该兑换类别缓存数据尚未就绪，暂时无法收藏。",
   "Load an Atlas focus category before pinning its visible entries.": "请先加载异界地图目标类别，再收藏当前显示的条目。",
   "No visible exchange entries to pin.": "当前没有可收藏的兑换条目。",
@@ -222,7 +214,7 @@ const TEXT: Record<string, string> = {
   "Checking matched listings...": "正在检查匹配的挂单...",
   "Routing exchange-style item into the cached category overview...": "正在将兑换类物品转入缓存的类别概览...",
 
-  "Unknown": "未知", "Unknown item": "未知物品"
+  
 };
 
 const ATTRIBUTES: Record<string, string> = {
