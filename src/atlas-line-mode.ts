@@ -127,7 +127,7 @@ function armedWaystoneIndicators(
     indicators.push({ label: "R", value: `${area.waystone_rarity}%`, tone: "reward" });
   }
   if (area.waystone_pack_size != null) {
-    indicators.push({ label: "怪群", value: `${area.waystone_pack_size}%`, tone: "reward" });
+    indicators.push({ label: "Pack", value: `${area.waystone_pack_size}%`, tone: "reward" });
   }
   const waystoneLines = [
     ...(run?.waystone?.explicit_mods ?? []),
@@ -135,11 +135,11 @@ function armedWaystoneIndicators(
   ];
   const rare = rareMonsterIndicator(waystoneLines);
   if (rare) {
-    indicators.push({ label: "稀有", value: rare, tone: "monster" });
+    indicators.push({ label: "Rare", value: rare, tone: "monster" });
   }
   const experience = experienceIndicator(waystoneLines);
   if (experience) {
-    indicators.push({ label: "经验", value: experience, tone: "reward" });
+    indicators.push({ label: "Exp", value: experience, tone: "reward" });
   }
   return indicators;
 }
@@ -188,9 +188,9 @@ function ocrIndicators(evidence: AtlasCompactRun["ocr_evidence"]): AtlasCompactI
   ]);
 
   if (rarity) indicators.push({ label: "R", value: rarity, tone: "reward" });
-  if (pack) indicators.push({ label: "怪群", value: pack, tone: "reward" });
-  if (rare) indicators.push({ label: "稀有", value: rare, tone: "monster" });
-  if (experience) indicators.push({ label: "经验", value: experience, tone: "reward" });
+  if (pack) indicators.push({ label: "Pack", value: pack, tone: "reward" });
+  if (rare) indicators.push({ label: "Rare", value: rare, tone: "monster" });
+  if (experience) indicators.push({ label: "Exp", value: experience, tone: "reward" });
   return indicators;
 }
 
