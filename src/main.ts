@@ -110,7 +110,7 @@ import {
 } from "./atlas-run-history";
 import "./styles.css";
 import "./runic-theme.css";
-import { DEFAULT_APP_SETTINGS, type AppSettings } from "./app-settings";
+import { DEFAULT_APP_SETTINGS, normalizeAutoFlaskSettings, type AppSettings } from "./app-settings";
 import { TAB_RUNE_ASSETS } from "./rune-assets";
 import {
   shouldAnimateTabTransition,
@@ -5321,6 +5321,57 @@ function renderSettingsPanel() {
           </div>
         </div>
 
+        <section class="settings-field settings-field-wide auto-flask-settings" aria-labelledby="auto-flask-title">
+          <div>
+            <p class="section-label">战斗辅助</p>
+            <h3 id="auto-flask-title">自动药剂</h3>
+            <p>配置生命与魔力百分比阈值。默认关闭；当前仅保存设置，尚未启用游戏数据读取或按键操作。</p>
+          </div>
+          <label class="settings-field settings-field-toggle">
+            <span><strong>启用自动药剂</strong><small>总开关。游戏数据与输入方式完成验证前，请保持关闭。</small></span>
+            <input data-setting="autoFlaskEnabled" type="checkbox" ${appSettings.autoFlaskEnabled ? "checked" : ""} />
+          </label>
+          <div class="settings-grid">
+            <label class="settings-field settings-field-toggle">
+              <span><strong>生命药剂</strong><small>生命值低于阈值时使用指定槽位。</small></span>
+              <input data-setting="autoLifeFlaskEnabled" type="checkbox" ${appSettings.autoLifeFlaskEnabled ? "checked" : ""} ${appSettings.autoFlaskEnabled ? "" : "disabled"} />
+            </label>
+            <label class="settings-field">
+              <span><strong>生命触发阈值</strong><small>当前生命百分比。</small></span>
+              <input data-setting="autoLifeFlaskThreshold" type="range" min="1" max="99" step="1" value="${appSettings.autoLifeFlaskThreshold}" />
+              <output data-setting-output="autoLifeFlaskThreshold">${appSettings.autoLifeFlaskThreshold}%</output>
+            </label>
+            <label class="settings-field">
+              <span><strong>生命药剂槽位</strong></span>
+              <select data-setting="autoLifeFlaskSlot">${["1","2","3","4","5"].map((slot) => `<option value="${slot}"${appSettings.autoLifeFlaskSlot === slot ? " selected" : ""}>${slot} 号药剂槽</option>`).join("")}</select>
+            </label>
+            <label class="settings-field settings-field-toggle">
+              <span><strong>魔力药剂</strong><small>魔力值低于阈值时使用指定槽位。</small></span>
+              <input data-setting="autoManaFlaskEnabled" type="checkbox" ${appSettings.autoManaFlaskEnabled ? "checked" : ""} ${appSettings.autoFlaskEnabled ? "" : "disabled"} />
+            </label>
+            <label class="settings-field">
+              <span><strong>魔力触发阈值</strong><small>当前魔力百分比。</small></span>
+              <input data-setting="autoManaFlaskThreshold" type="range" min="1" max="99" step="1" value="${appSettings.autoManaFlaskThreshold}" />
+              <output data-setting-output="autoManaFlaskThreshold">${appSettings.autoManaFlaskThreshold}%</output>
+            </label>
+            <label class="settings-field">
+              <span><strong>魔力药剂槽位</strong></span>
+              <select data-setting="autoManaFlaskSlot">${["1","2","3","4","5"].map((slot) => `<option value="${slot}"${appSettings.autoManaFlaskSlot === slot ? " selected" : ""}>${slot} 号药剂槽</option>`).join("")}</select>
+            </label>
+            <label class="settings-field">
+              <span><strong>最小触发间隔</strong><small>避免同一药剂槽短时间重复触发。</small></span>
+              <select data-setting="autoFlaskMinIntervalMs">
+                <option value="500"${appSettings.autoFlaskMinIntervalMs === 500 ? " selected" : ""}>0.5 秒</option>
+                <option value="1000"${appSettings.autoFlaskMinIntervalMs === 1000 ? " selected" : ""}>1 秒</option>
+                <option value="1500"${appSettings.autoFlaskMinIntervalMs === 1500 ? " selected" : ""}>1.5 秒</option>
+                <option value="2000"${appSettings.autoFlaskMinIntervalMs === 2000 ? " selected" : ""}>2 秒</option>
+                <option value="3000"${appSettings.autoFlaskMinIntervalMs === 3000 ? " selected" : ""}>3 秒</option>
+              </select>
+            </label>
+          </div>
+          <p class="settings-note">当前仅保存设置，不读取实时生命/魔力，也不会发送游戏按键。</p>
+        </section>
+
         <label class="settings-field settings-field-toggle settings-field-wide">
           <span>
             <strong>Discord Rich Presence</strong>
@@ -5745,6 +5796,7 @@ function readAppSettings(): AppSettings {
       waystoneKey: normalizeShortcutKey(parsed.waystoneKey, DEFAULT_APP_SETTINGS.waystoneKey),
       tradeMod: parsed.tradeMod === "Ctrl" || parsed.tradeMod === "Alt" ? parsed.tradeMod : DEFAULT_APP_SETTINGS.tradeMod,
       tradeKey: normalizeShortcutKey(parsed.tradeKey, DEFAULT_APP_SETTINGS.tradeKey),
+      ...normalizeAutoFlaskSettings(parsed),
     };
   } catch {
     return { ...DEFAULT_APP_SETTINGS };
@@ -5838,6 +5890,10 @@ function updateSettingOutput(settingName: keyof AppSettings) {
     output.textContent = `${Math.round((1 - appSettings.panelAlpha) * 100)}%`;
   } else if (settingName === "saturation") {
     output.textContent = `${appSettings.saturation}%`;
+  } else if (settingName === "autoLifeFlaskThreshold") {
+    output.textContent = `${appSettings.autoLifeFlaskThreshold}%`;
+  } else if (settingName === "autoManaFlaskThreshold") {
+    output.textContent = `${appSettings.autoManaFlaskThreshold}%`;
   } else {
     output.textContent = `${Math.round(appSettings.accentHue)} deg`;
   }
@@ -6905,6 +6961,22 @@ if (!isListingPreviewWindow && leagueElement) {
       if (name === "discordPresenceEnabled" && el instanceof HTMLInputElement) {
         appSettings.discordPresenceEnabled = el.checked;
       }
+      if (name === "autoFlaskEnabled" && el instanceof HTMLInputElement) {
+        appSettings.autoFlaskEnabled = el.checked;
+        saveAppSettings();
+        render();
+        return;
+      }
+      if ((name === "autoLifeFlaskEnabled" || name === "autoManaFlaskEnabled") && el instanceof HTMLInputElement) {
+        appSettings[name] = el.checked;
+      }
+      if (name === "autoLifeFlaskSlot" || name === "autoManaFlaskSlot") {
+        const slot = el.value;
+        if (["1", "2", "3", "4", "5"].includes(slot)) appSettings[name] = slot as "1" | "2" | "3" | "4" | "5";
+      }
+      if (name === "autoFlaskMinIntervalMs") {
+        appSettings.autoFlaskMinIntervalMs = clampNumber(Number(el.value), 250, 30000, DEFAULT_APP_SETTINGS.autoFlaskMinIntervalMs);
+      }
       if (name === "scanMod" || name === "waystoneMod" || name === "tradeMod") {
         const val = el.value as "Ctrl" | "Alt";
         if (val === "Ctrl" || val === "Alt") {
@@ -7016,6 +7088,12 @@ if (!isListingPreviewWindow && leagueElement) {
       if (name === "saturation") {
         appSettings.saturation = clampNumber(Number(settingInput.value), 0, 200, DEFAULT_APP_SETTINGS.saturation);
         updateSettingOutput("saturation");
+      }
+      if (name === "autoLifeFlaskThreshold" || name === "autoManaFlaskThreshold") {
+        appSettings[name] = clampNumber(Number(settingInput.value), 1, 99, DEFAULT_APP_SETTINGS[name]);
+        updateSettingOutput(name);
+        saveAppSettings();
+        return;
       }
       if (name === "scanMod" || name === "waystoneMod" || name === "tradeMod") {
         const val = settingInput.value as "Ctrl" | "Alt";
