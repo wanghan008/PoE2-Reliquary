@@ -7338,9 +7338,10 @@ if (!isListingPreviewWindow && leagueElement) {
 
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && activeTab === "settings") {
-      void invoke("set_window_fullscreen", { fullscreen: false }).catch((error) =>
-        pushStatus("window", String(error)),
-      );
+      void invoke("set_window_fullscreen", { fullscreen: false }).then(() => {
+        const button = root?.querySelector<HTMLButtonElement>("[data-settings-fullscreen]");
+        if (button) button.textContent = "全屏设置";
+      }).catch((error) => pushStatus("window", String(error)));
       return;
     }
 
