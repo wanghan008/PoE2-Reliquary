@@ -1695,7 +1695,9 @@ pub fn publish_live_navigation_frame(
 ) -> Result<(), String> {
     let view = runtime.publish_frame(frame)?;
     app_handle.emit_to("live-navigation-overlay", "navigation://view-state", &view)
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    let _ = app_handle.emit("navigation://worker-status", &view.status);
+    Ok(())
 }
 
 pub fn run() {
