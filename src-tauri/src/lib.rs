@@ -40,6 +40,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 extern "system" {
     fn ClientToScreen(hwnd: HWND, point: *mut POINT) -> i32;
     fn SendInput(count: u32, inputs: *const NativeInput, size: i32) -> u32;
+    fn MapVirtualKeyW(code: u32, map_type: u32) -> u32;
 }
 
 mod build_profile;
@@ -4354,13 +4355,15 @@ fn send_flask_key_if_game_focused(pid: u32, key: &str) -> Result<(), String> {
     }
     const INPUT_KEYBOARD: u32 = 1;
     const KEYEVENTF_KEYUP: u32 = 0x0002;
-    let key = bytes[0] as u16;
+    const KEYEVENTF_SCANCODE: u32 = 0x0008;
+    let scan = unsafe { MapVirtualKeyW(bytes[0] as u32, 0) } as u16;
+    if scan == 0 { return Err("无法映射药剂槽位按键扫描码".to_string()); }
     let inputs = [
         NativeInput { kind: INPUT_KEYBOARD, data: NativeInputData {
-            keyboard: NativeKeyboardInput { virtual_key: key, scan: 0, flags: 0, time: 0, extra_info: 0 }
+            keyboard: NativeKeyboardInput { virtual_key: 0, scan, flags: KEYEVENTF_SCANCODE, time: 0, extra_info: 0 }
         }},
         NativeInput { kind: INPUT_KEYBOARD, data: NativeInputData {
-            keyboard: NativeKeyboardInput { virtual_key: key, scan: 0, flags: KEYEVENTF_KEYUP, time: 0, extra_info: 0 }
+            keyboard: NativeKeyboardInput { virtual_key: 0, scan, flags: KEYEVENTF_SCANCODE | KEYEVENTF_KEYUP, time: 0, extra_info: 0 }
         }},
     ];
     let sent = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<NativeInput>() as i32) };
