@@ -445,7 +445,7 @@ mod win {
 }
 
 #[cfg(target_os = "windows")]
-pub use win::{read_once, LiveEntity, ReaderError, ReaderSession, ReaderStatus};
+pub use win::{read_once, LiveEntity, PlayerVitalsSnapshot, ReaderError, ReaderSession, ReaderStatus, VitalPool};
 
 #[cfg(not(target_os = "windows"))]
 pub fn read_once() -> Result<(), &'static str> { Err("PoE2 legacy process reader is Windows-only") }
