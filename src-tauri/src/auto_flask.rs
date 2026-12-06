@@ -72,7 +72,7 @@ impl ResourcePercent {
         if self.maximum == 0 {
             return None;
         }
-        Some(((self.current.min(self.maximum) * 100) / self.maximum).min(100) as u8)
+        Some((((self.current.min(self.maximum) as u128) * 100 / self.maximum as u128).min(100)) as u8)
     }
 }
 
