@@ -7669,3 +7669,73 @@ kbd {
   margin: 0;
   font-size: 11px;
 }
+
+
+/* Settings page: scroll the whole settings surface instead of clipping cards. */
+.panel[data-tab="settings"] {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--accent-hue, 355) 62% 36% / 0.66) rgba(15, 11, 7, 0.82);
+}
+
+.panel[data-tab="settings"] .settings-panel {
+  height: auto;
+  min-height: 100%;
+  grid-template-rows: auto auto;
+  align-content: start;
+  padding-bottom: 18px;
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-grid {
+  min-height: auto;
+  overflow: visible;
+  align-content: start;
+}
+
+.settings-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-fullscreen-button {
+  min-width: 112px;
+  border: 1px solid hsl(var(--accent-hue, 355) 78% 62% / 0.68);
+  background: linear-gradient(180deg, hsl(var(--accent-hue, 70%) 56% 23% / 0.9), rgba(22, 7, 10, 0.96));
+  color: #fff0f1;
+}
+
+.live-navigation-settings > .settings-field-toggle:first-of-type,
+.auto-flask-settings > .settings-field-toggle:first-of-type {
+  min-height: 72px;
+  border-color: hsl(var(--accent-hue, 355) 78% 62% / 0.58);
+  background:
+    linear-gradient(100deg, hsl(var(--accent-hue, 355) 70% 22% / 0.42), rgba(12, 8, 10, 0.98) 58%),
+    rgba(9, 9, 10, 0.98);
+  box-shadow: inset 3px 0 0 hsl(var(--accent-hue, 355) 78% 62% / 0.82);
+}
+
+.live-navigation-settings > .settings-field-toggle:first-of-type strong,
+.auto-flask-settings > .settings-field-toggle:first-of-type strong {
+  color: #fff0f1;
+  font-size: 14px;
+}
+
+@media (max-width: 760px) {
+  .settings-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-hero-actions {
+    justify-content: flex-start;
+  }
+
+  .panel[data-tab="settings"] > .settings-panel > .settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
