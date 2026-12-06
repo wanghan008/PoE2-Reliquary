@@ -5207,7 +5207,10 @@ function renderSettingsPanel() {
           <h2>Overlay feel</h2>
           <p>Visual controls apply instantly and stay local to this machine.</p>
         </div>
-        <button class="action-button settings-reset-button" data-reset-visual-settings type="button">Reset visuals</button>
+        <div class="settings-hero-actions">
+          <button class="action-button settings-fullscreen-button" data-settings-fullscreen type="button" aria-label="Toggle fullscreen settings">全屏设置</button>
+          <button class="action-button settings-reset-button" data-reset-visual-settings type="button">Reset visuals</button>
+        </div>
       </div>
 
       <div class="settings-grid">
@@ -6394,6 +6397,7 @@ if (!isListingPreviewWindow && leagueElement) {
     const marketRefreshButton = target.closest<HTMLButtonElement>("[data-refresh-market]");
     const stashNoteButton = target.closest<HTMLButtonElement>("[data-copy-stash-note]");
     const resetVisualSettingsButton = target.closest<HTMLButtonElement>("[data-reset-visual-settings]");
+    const settingsFullscreenButton = target.closest<HTMLButtonElement>("[data-settings-fullscreen]");
     const campaignStepButton = target.closest<HTMLElement>("[data-campaign-step-key]");
     const campaignTimerButton = target.closest<HTMLElement>("[data-campaign-timer]");
     const campaignResetButton = target.closest<HTMLButtonElement>("[data-campaign-reset]");
@@ -6751,6 +6755,13 @@ if (!isListingPreviewWindow && leagueElement) {
       templeSaveName = input?.value.trim() ?? templeSaveName;
       saveTempleLayout();
       pushStatus("temple", templeSaveName ? `Saved ${templeSaveName}` : "Temple layout saved");
+      return;
+    }
+
+    if (settingsFullscreenButton) {
+      void invoke("set_window_fullscreen", { fullscreen: true }).catch((error) =>
+        pushStatus("window", String(error)),
+      );
       return;
     }
 
@@ -7326,6 +7337,13 @@ if (!isListingPreviewWindow && leagueElement) {
   });
 
   window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && activeTab === "settings") {
+      void invoke("set_window_fullscreen", { fullscreen: false }).catch((error) =>
+        pushStatus("window", String(error)),
+      );
+      return;
+    }
+
     if (
       event.ctrlKey ||
       event.altKey ||
