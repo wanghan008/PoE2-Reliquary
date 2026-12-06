@@ -4377,6 +4377,7 @@ fn spawn_auto_flask_worker(app_handle: tauri::AppHandle) {
         let mut session: Option<legacy_process_reader::ReaderSession> = None;
         let mut last_life_trigger: Option<u64> = None;
         let mut last_mana_trigger: Option<u64> = None;
+        let mut last_status_update_ms = 0u64;
         loop {
             let config = AUTO_FLASK_CONFIG.read().map(|value| value.clone())
                 .unwrap_or_default();
@@ -4421,6 +4422,21 @@ fn spawn_auto_flask_worker(app_handle: tauri::AppHandle) {
             let mana = snapshot.mana.map(|v| auto_flask::ResourcePercent {
                 current: u64::from(v.current), maximum: u64::from(v.maximum),
             });
+            if now_ms.saturating_sub(last_status_update_ms) >= 1_000 {
+                let life_text = snapshot.life
+                    .map(|v| format!("{}/{} ({}%)", v.current, v.maximum,
+                        life.and_then(|pool| pool.percent()).unwrap_or(0)))
+                    .unwrap_or_else(|| "未知".to_string());
+                let mana_text = snapshot.mana
+                    .map(|v| format!("{}/{} ({}%)", v.current, v.maximum,
+                        mana.and_then(|pool| pool.percent()).unwrap_or(0)))
+                    .unwrap_or_else(|| "未知".to_string());
+                let _ = app_handle.emit(
+                    "auto-flask://status",
+                    format!("实时读取中：生命 {} · 魔力 {} · PoE2 前台", life_text, mana_text),
+                );
+                last_status_update_ms = now_ms;
+            }
             // A方案：复刻旧版阈值触发逻辑，不读取药剂充能。
             // 资源数据无效时 evaluate 会拒绝触发；仅在游戏前台时才发送输入。
             let candidates = auto_flask::evaluate(
