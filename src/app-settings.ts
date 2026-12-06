@@ -50,7 +50,21 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   autoFlaskMinIntervalMs: 1500,
 };
 
-export function normalizeLiveNavigationSettings(settings: Partial<AppSettings>): Pick<AppSettings,\n  | "liveNavigationEnabled"\n  | "showTempleEntrance"\n  | "showRitualAltar"\n  | "showNavigationRoute"\n> {\n  return {\n    liveNavigationEnabled: settings.liveNavigationEnabled === true,\n    showTempleEntrance: settings.showTempleEntrance !== false,\n    showRitualAltar: settings.showRitualAltar !== false,\n    showNavigationRoute: settings.showNavigationRoute !== false,\n  };\n}\n\nexport function normalizeAutoFlaskSettings(settings: Partial<AppSettings>): Pick<
+export function normalizeLiveNavigationSettings(settings: Partial<AppSettings>): Pick<AppSettings,
+  | "liveNavigationEnabled"
+  | "showTempleEntrance"
+  | "showRitualAltar"
+  | "showNavigationRoute"
+> {
+  return {
+    liveNavigationEnabled: settings.liveNavigationEnabled === true,
+    showTempleEntrance: settings.showTempleEntrance !== false,
+    showRitualAltar: settings.showRitualAltar !== false,
+    showNavigationRoute: settings.showNavigationRoute !== false,
+  };
+}
+
+export function normalizeAutoFlaskSettings(settings: Partial<AppSettings>): Pick<
   AppSettings,
   | "autoFlaskEnabled"
   | "autoLifeFlaskEnabled"
