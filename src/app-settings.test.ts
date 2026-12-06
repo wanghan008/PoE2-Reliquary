@@ -1,8 +1,36 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_APP_SETTINGS, normalizeAutoFlaskSettings } from "./app-settings";
+import { DEFAULT_APP_SETTINGS, normalizeAutoFlaskSettings, normalizeLiveNavigationSettings } from "./app-settings";
 
 describe("default app settings", () => {
+
+  it("keeps live navigation master switch disabled by default", () => {
+    expect(DEFAULT_APP_SETTINGS.liveNavigationEnabled).toBe(false);
+    expect(DEFAULT_APP_SETTINGS.showTempleEntrance).toBe(true);
+    expect(DEFAULT_APP_SETTINGS.showRitualAltar).toBe(true);
+    expect(DEFAULT_APP_SETTINGS.showNavigationRoute).toBe(true);
+  });
+
+  it("normalizes live navigation settings and keeps legacy installs disabled", () => {
+    expect(normalizeLiveNavigationSettings({})).toEqual({
+      liveNavigationEnabled: false,
+      showTempleEntrance: true,
+      showRitualAltar: true,
+      showNavigationRoute: true,
+    });
+    expect(normalizeLiveNavigationSettings({
+      liveNavigationEnabled: true,
+      showTempleEntrance: false,
+      showRitualAltar: true,
+      showNavigationRoute: false,
+    })).toEqual({
+      liveNavigationEnabled: true,
+      showTempleEntrance: false,
+      showRitualAltar: true,
+      showNavigationRoute: false,
+    });
+  });
+
   it("enables Discord Rich Presence for new installs", () => {
     expect(DEFAULT_APP_SETTINGS.discordPresenceEnabled).toBe(true);
   });
