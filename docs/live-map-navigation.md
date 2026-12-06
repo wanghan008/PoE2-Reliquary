@@ -1,0 +1,41 @@
+# 实时地图定位与导航整合（第一阶段）
+
+## 本次范围
+
+- 神庙：只定位当前地图中的神庙入口 / 传送装置。
+- 祭坛：只定位 Ritual 献祭祭坛。
+- 不包含 Atziri、腐化、Relic 等其他祭坛。
+- 保留 Reliquary 现有 Temple Planner；进入神庙后的房间布局规划仍由原模块负责。
+- 导航只提供路线绘制，不自动移动角色、不模拟按键。
+
+## 第一阶段交付
+
+新增 `src-tauri/src/live_navigation.rs`，包含不依赖游戏进程的可测试核心：
+
+1. 目标分类：`TempleEntrance` / `RitualAltar`，保留原始游戏 metadata。
+2. 证据类型：地形 Landmark、Minimap POI、实体 metadata。
+3. Rust 网格 A*：八方向移动、地形代价、不可通行格过滤、禁止斜向穿角、最大扩展节点保护。
+4. 单元测试：神庙入口分类、Ritual altar 与普通 Ritual 区域区分、绕障路线、斜角碰撞、输入网格校验。
+
+## 来源审查结论
+
+- Radar 的 `Poe2Live` 通过实体的 `MinimapIcon` 组件读取 POI 状态；POI 是通用标记，单靠 POI 标记无法断定它就是 Ritual 祭坛。
+- Radar 的 `CustomLandmarks.json` 有 `WaygateDevice`、`ChimeralJungle_to_ChaosTemple`、`RitualClearing01` 等地形条目。
+- `RitualClearing01` 是 Ritual 区域/场景线索，不等于祭坛实体坐标。因此分类器不会把泛化的 Ritual 区域直接当作祭坛。
+- Radar 的 `AStar` / `PathPlanner` 是 draw-only 路径规划，适合作为 Reliquary 的路线算法参考。
+- Radar 使用 MIT License；本项目原有 LICENSE 含额外条款，保持不变。第三方代码或实质性代码片段进入本仓库时必须附带相应版权和许可文本。
+
+## 尚未接入（下一阶段）
+
+1. Windows 只读进程读取器（OpenProcess / ReadProcessMemory），不注入、不 Hook、不发送输入。
+2. PoE2 版本/模块签名校验、AOB 根指针定位、偏移有效性检查；任一验证失败时停止读取并报告“不支持/待验证”，不能输出伪坐标。
+3. 地形 Tile、实体与 POI 解码；通过真实游戏数据确认 Ritual 祭坛实体 metadata 与神庙入口特征。
+4. Tauri 状态事件、前端地图导航面板和路线绘制。
+5. Windows x64 GitHub Actions 构建和真实游戏内验证。
+
+## 安全与可靠性边界
+
+- 仅允许只读内存读取；不移植 Radar 的 auto-flask、热键输入或其他自动化控制。
+- 不将未验证 offsets 当作有效数据；每次读取需做地址范围、结构字段和区域切换校验。
+- 区域切换、进程退出、读取失败或版本不匹配时，清空旧坐标和路径。
+- 本阶段的分类器和 A* 尚未连接游戏实时数据，不应描述为已经实现游戏内自动定位。
