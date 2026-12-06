@@ -155,7 +155,7 @@ mod win {
     fn pe_text_range(image: &[u8]) -> Result<std::ops::Range<usize>, ReaderError> {
         if image.get(0..2) != Some(b"MZ") { return Err(ReaderError::ModuleNotFound); }
         let pe = read_u32(image, 0x3c).ok_or(ReaderError::ModuleNotFound)? as usize;
-        if image.get(pe..pe.saturating_add(4)) != Some(b"PE\\0\\0") {
+        if image.get(pe..pe.saturating_add(4)) != Some(b"PE\0\0") {
             return Err(ReaderError::ModuleNotFound);
         }
         let section_count = read_u16(image, pe + 6).ok_or(ReaderError::ModuleNotFound)? as usize;
