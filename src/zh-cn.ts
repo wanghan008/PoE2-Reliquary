@@ -236,6 +236,14 @@ function translateString(value: string): string {
   if (translated) return value.replace(trimmed, translated);
 
   let next = value;
+  // Translate known UI status templates while preserving inserted game/data values.
+  next = next.replace(/Loading cached exchange overview for (.+)\.\.\./g, "正在加载 $1 的缓存兑换概览...");
+  next = next.replace(/Applying (.+) profile\.\.\./g, "正在应用$1配置...");
+  next = next.replace(/Imported (.+) snapshot\./g, "已导入$1快照。");
+  next = next.replace(/Imported (.+) profile\./g, "已导入$1配置。");
+  next = next.replace(/Loaded (\d+) more listings/g, "已加载 $1 条更多挂单");
+  next = next.replace(/Trade league set to (.+)/g, "交易赛季已设置为 $1");
+  next = next.replace(/click passthrough failed:/g, "鼠标点击穿透失败：");
   next = next.replace(/Loading (.+) overview\.\.\./g, "正在加载$1概览...");
   next = next.replace(/Refreshing trade search for (\d+) hard filters? \((\d+) selected\)\.\.\./g, "正在刷新交易搜索：$1 个强制条件（已选择 $2 个）...");
   next = next.replace(/Refreshing trade search without selected filters\.\.\./g, "正在刷新交易搜索（未选择筛选条件）...");
