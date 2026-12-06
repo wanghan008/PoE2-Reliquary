@@ -50,8 +50,9 @@ function draw() {
     context.save();
     context.beginPath();
     context.arc(target.x, target.y, 13, 0, Math.PI * 2);
-    context.fillStyle = target.kind === "temple_entrance" ? "rgba(65, 210, 255, .95)" : "rgba(185, 112, 255, .95)";
-    context.shadowColor = context.fillStyle;
+    const markerColor = target.kind === "temple_entrance" ? "rgba(65, 210, 255, .95)" : "rgba(185, 112, 255, .95)";
+    context.fillStyle = markerColor;
+    context.shadowColor = markerColor;
     context.shadowBlur = 18;
     context.fill();
     context.lineWidth = 2;
