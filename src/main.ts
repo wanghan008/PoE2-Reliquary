@@ -6759,9 +6759,9 @@ if (!isListingPreviewWindow && leagueElement) {
     }
 
     if (settingsFullscreenButton) {
-      void invoke("set_window_fullscreen", { fullscreen: true }).catch((error) =>
-        pushStatus("window", String(error)),
-      );
+      void invoke<boolean>("toggle_window_fullscreen").then((fullscreen) => {
+        settingsFullscreenButton.textContent = fullscreen ? "退出全屏" : "全屏设置";
+      }).catch((error) => pushStatus("window", String(error)));
       return;
     }
 
