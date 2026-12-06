@@ -783,6 +783,16 @@ fn set_window_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<(), 
 }
 
 #[tauri::command]
+fn toggle_window_fullscreen(window: tauri::Window) -> Result<bool, String> {
+    let fullscreen = window.is_fullscreen().map_err(|error| error.to_string())?;
+    let next = !fullscreen;
+    window
+        .set_fullscreen(next)
+        .map_err(|error| error.to_string())?;
+    Ok(next)
+}
+
+#[tauri::command]
 fn set_window_layout(window: tauri::Window, layout: String) -> Result<(), String> {
     let (width, height) = match layout.as_str() {
         "scan" => (SCAN_WINDOW_WIDTH, SCAN_WINDOW_HEIGHT),
@@ -1763,6 +1773,7 @@ pub fn run() {
             set_compact_mode,
             set_window_layout,
             set_window_fullscreen,
+            toggle_window_fullscreen,
             set_keybinds,
             set_compact_window_height,
             set_scan_window_height,
