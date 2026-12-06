@@ -1650,6 +1650,33 @@ async fn set_discord_presence_enabled(
     Ok(service.status())
 }
 
+
+#[tauri::command]
+fn set_live_navigation_settings(
+    app_handle: tauri::AppHandle,
+    runtime: tauri::State<'_, live_navigation::NavigationRuntime>,
+    enabled: bool,
+    temple_entrance_enabled: bool,
+    ritual_altar_enabled: bool,
+    route_enabled: bool,
+) -> Result<live_navigation::NavigationViewState, String> {
+    let view = runtime.set_settings(live_navigation::NavigationSettings {
+        enabled,
+        temple_entrance_enabled,
+        ritual_altar_enabled,
+        route_enabled,
+    })?;
+    let _ = app_handle.emit_to("live-navigation-overlay", "navigation://view-state", &view);
+    Ok(view)
+}
+
+#[tauri::command]
+fn get_live_navigation_state(
+    runtime: tauri::State<'_, live_navigation::NavigationRuntime>,
+) -> Result<live_navigation::NavigationViewState, String> {
+    runtime.view_state()
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -1664,9 +1691,12 @@ pub fn run() {
         }))
         .manage(Arc::new(Mutex::new(AppState::new())) as SharedAppState)
         .manage(discord_presence::DiscordPresenceService::new())
+        .manage(live_navigation::NavigationRuntime::default())
         .invoke_handler(tauri::generate_handler![
             invite_buyer,
             get_app_state,
+            get_live_navigation_state,
+            set_live_navigation_settings,
             get_hazard_profiles,
             get_discord_presence_status,
             get_listing_preview,
@@ -1706,6 +1736,7 @@ pub fn run() {
             window.set_always_on_top(true)?;
             window.set_ignore_cursor_events(false)?;
             create_listing_preview_window(app)?;
+            create_live_navigation_overlay_window(app)?;
 
             let show = MenuItemBuilder::with_id("show", "Show").build(app)?;
             let hide = MenuItemBuilder::with_id("hide", "Hide").build(app)?;
@@ -2183,6 +2214,9 @@ fn spawn_window_attachment_worker(app_handle: tauri::AppHandle) {
                     if let Some(window) = app_handle.get_webview_window("main") {
                         let _ = window.hide();
                     }
+                    if let Some(window) = app_handle.get_webview_window("live-navigation-overlay") {
+                        let _ = window.hide();
+                    }
                     last_visible = Some(false);
                 }
                 tokio::time::sleep(POE_PROCESS_DORMANT_POLL_INTERVAL).await;
@@ -2193,11 +2227,10 @@ fn spawn_window_attachment_worker(app_handle: tauri::AppHandle) {
 
             if last_visible != Some(should_show) {
                 if let Some(window) = app_handle.get_webview_window("main") {
-                    let _ = if should_show {
-                        window.show()
-                    } else {
-                        window.hide()
-                    };
+                    let _ = if should_show { window.show() } else { window.hide() };
+                }
+                if let Some(window) = app_handle.get_webview_window("live-navigation-overlay") {
+                    let _ = if should_show { window.show() } else { window.hide() };
                 }
                 last_visible = Some(should_show);
             }
@@ -4033,6 +4066,38 @@ fn emit_worker_error(app_handle: &tauri::AppHandle, error: WorkerError) {
             message: error.to_string(),
         },
     );
+}
+
+
+fn create_live_navigation_overlay_window<R: tauri::Runtime>(
+    app: &mut tauri::App<R>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if app.get_webview_window("live-navigation-overlay").is_some() {
+        return Ok(());
+    }
+    let monitor = app.primary_monitor()?.ok_or("primary monitor is unavailable")?;
+    let scale = monitor.scale_factor();
+    let position = monitor.position();
+    let size = monitor.size();
+    let overlay = WebviewWindowBuilder::new(
+        app.handle(),
+        "live-navigation-overlay",
+        WebviewUrl::App("live-navigation-overlay.html".into()),
+    )
+    .title("Reliquary Live Navigation")
+    .inner_size(size.width as f64 / scale, size.height as f64 / scale)
+    .position(position.x as f64 / scale, position.y as f64 / scale)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .resizable(false)
+    .shadow(false)
+    .skip_taskbar(true)
+    .focusable(false)
+    .visible(false)
+    .build()?;
+    overlay.set_ignore_cursor_events(true)?;
+    Ok(())
 }
 
 fn create_listing_preview_window<R: tauri::Runtime>(
