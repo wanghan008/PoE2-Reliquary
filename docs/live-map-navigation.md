@@ -85,3 +85,19 @@
 - 任何未解析/多重匹配/无效尺寸/区域切换情况都必须清空帧，不输出旧坐标。
 
 下一步是实现只读进程访问和根指针解析，再接入玩家 Render 坐标、terrain grid 与实体 metadata。通过本机实测后，才允许设置 `source_ready=true`。
+
+## 2026-12-06 legacy reader hardening
+
+- AOB scanning is restricted to the loaded PE image's `.text` section; the complete GameHelper2/Radar signature is matched rather than the short 9-byte prefix.
+- Every AOB candidate is dereferenced and tested through the GameState → InGameState → AreaInstance → LocalPlayer → Metadata chain. The reader accepts exactly one validated chain.
+- The reader now captures the legacy Camera matrix at InGameState + `0x378` → Camera + `0x1A0`.
+- `legacy_live_reader::world_to_screen` implements the same row-major clip-space transform used by poe2radar2's overlay renderer. It is unit-tested with identity-matrix and out-of-viewport cases.
+
+### Remaining integration gates
+
+- The Camera matrix is only useful with the actual game client viewport dimensions. Reliquary's transparent window currently covers the primary monitor; it is not yet aligned to a windowed game's client rectangle. Do not publish projected markers until the overlay bounds and game client bounds are matched.
+- The old profile is not validated against the user's currently running PoE2 build. A successful pointer chain is a structural sanity check, not a client-version guarantee.
+- The current entity classifier still needs confirmation against live metadata for the exact Temple entrance and Ritual altar objects.
+- Terrain coordinates must be calibrated against the game's live terrain origin before A* output is considered display-ready.
+- No continuous polling worker currently publishes frames. `publish_live_navigation_frame` remains the guarded publication bridge; it must receive only a fully validated frame.
+- All process access remains read-only. No process writes, injection, or movement input are performed.
