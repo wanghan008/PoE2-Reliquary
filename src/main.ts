@@ -5204,6 +5204,7 @@ function renderSettingsPanel() {
       <div class="settings-fullscreen-toolbar">
         <button class="action-button settings-fullscreen-button" data-settings-fullscreen type="button" aria-label="Toggle fullscreen settings">⛶ 全屏设置</button>
       </div>
+      <div class="settings-scroll-area">
       <div class="settings-hero">
         <div>
           <p class="section-label">Settings</p>
@@ -5433,6 +5434,7 @@ function renderSettingsPanel() {
           </span>
         </label>
 
+      </div>
       </div>
     </section>
   `;
