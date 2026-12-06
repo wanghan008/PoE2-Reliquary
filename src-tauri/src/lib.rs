@@ -6,7 +6,7 @@ use std::{
         Arc, RwLock,
     },
     thread,
-    time::{Duration, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use crate::price_check::ModTierInfo;
@@ -39,6 +39,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 #[link(name = "user32")]
 extern "system" {
     fn ClientToScreen(hwnd: HWND, point: *mut POINT) -> i32;
+    fn SendInput(count: u32, inputs: *const NativeInput, size: i32) -> u32;
 }
 
 mod build_profile;
@@ -87,6 +88,8 @@ impl Default for HotkeyConfig {
 
 static HOTKEY_CONFIG: Lazy<RwLock<HotkeyConfig>> =
     Lazy::new(|| RwLock::new(HotkeyConfig::default()));
+static AUTO_FLASK_CONFIG: Lazy<RwLock<auto_flask::AutoFlaskConfig>> =
+    Lazy::new(|| RwLock::new(auto_flask::AutoFlaskConfig::default()));
 const LEAGUE_REFRESH_INTERVAL: Duration = Duration::from_secs(15 * 60);
 const BUILD_PROFILE_REFRESH_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const COMPACT_WINDOW_WIDTH: f64 = 560.0;
@@ -1679,6 +1682,13 @@ fn set_live_navigation_settings(
 }
 
 #[tauri::command]
+fn set_auto_flask_settings(config: auto_flask::AutoFlaskConfig) -> Result<String, String> {
+    config.validate().map_err(str::to_string)?;
+    *AUTO_FLASK_CONFIG.write().map_err(|_| "自动药剂配置锁定失败".to_string())? = config;
+    Ok("自动药剂设置已同步到后台".to_string())
+}
+
+#[tauri::command]
 fn get_live_navigation_state(
     runtime: tauri::State<'_, live_navigation::NavigationRuntime>,
 ) -> Result<live_navigation::NavigationViewState, String> {
@@ -1720,6 +1730,7 @@ pub fn run() {
             get_app_state,
             get_live_navigation_state,
             set_live_navigation_settings,
+            set_auto_flask_settings,
             get_hazard_profiles,
             get_discord_presence_status,
             get_listing_preview,
@@ -1824,6 +1835,8 @@ pub fn run() {
             spawn_global_input_worker(app_handle.clone(), state.clone());
             #[cfg(target_os = "windows")]
             spawn_live_navigation_worker(app_handle.clone());
+            #[cfg(target_os = "windows")]
+            spawn_auto_flask_worker(app_handle.clone());
             spawn_window_attachment_worker(app_handle.clone());
             spawn_poe_process_lifecycle_worker(app_handle.clone());
 
@@ -4292,6 +4305,154 @@ fn live_navigation_frame_from_snapshot(
         snapshot.entities.len(), frame.targets.len()
     );
     frame
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct NativeKeyboardInput {
+    virtual_key: u16,
+    scan: u16,
+    flags: u32,
+    time: u32,
+    extra_info: usize,
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+union NativeInputData {
+    keyboard: NativeKeyboardInput,
+    alignment: [u64; 4],
+}
+
+#[cfg(target_os = "windows")]
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct NativeInput {
+    kind: u32,
+    data: NativeInputData,
+}
+
+#[cfg(target_os = "windows")]
+fn poe_game_is_foreground(pid: u32) -> bool {
+    let hwnd = unsafe { GetForegroundWindow() };
+    if hwnd.is_null() { return false; }
+    let mut foreground_pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, &mut foreground_pid); }
+    foreground_pid == pid
+}
+
+#[cfg(target_os = "windows")]
+fn send_flask_key_if_game_focused(pid: u32, key: &str) -> Result<(), String> {
+    if !poe_game_is_foreground(pid) {
+        return Err("PoE2 未处于前台，已阻止发送药剂按键".to_string());
+    }
+    let bytes = key.as_bytes();
+    if bytes.len() != 1 || !(b'1'..=b'5').contains(&bytes[0]) {
+        return Err("药剂快捷键无效".to_string());
+    }
+    const INPUT_KEYBOARD: u32 = 1;
+    const KEYEVENTF_KEYUP: u32 = 0x0002;
+    let key = bytes[0] as u16;
+    let inputs = [
+        NativeInput { kind: INPUT_KEYBOARD, data: NativeInputData {
+            keyboard: NativeKeyboardInput { virtual_key: key, scan: 0, flags: 0, time: 0, extra_info: 0 }
+        }},
+        NativeInput { kind: INPUT_KEYBOARD, data: NativeInputData {
+            keyboard: NativeKeyboardInput { virtual_key: key, scan: 0, flags: KEYEVENTF_KEYUP, time: 0, extra_info: 0 }
+        }},
+    ];
+    let sent = unsafe { SendInput(inputs.len() as u32, inputs.as_ptr(), std::mem::size_of::<NativeInput>() as i32) };
+    if sent == inputs.len() as u32 { Ok(()) } else { Err("Windows SendInput 未能完整发送按键".to_string()) }
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_auto_flask_worker(app_handle: tauri::AppHandle) {
+    thread::spawn(move || {
+        let started = Instant::now();
+        let mut session: Option<legacy_process_reader::ReaderSession> = None;
+        let mut last_life_trigger: Option<u64> = None;
+        let mut last_mana_trigger: Option<u64> = None;
+        loop {
+            let config = AUTO_FLASK_CONFIG.read().map(|value| value.clone())
+                .unwrap_or_default();
+            if !config.enabled || (!config.life_enabled && !config.mana_enabled) {
+                session = None;
+                thread::sleep(Duration::from_millis(250));
+                continue;
+            }
+            if session.is_none() {
+                match legacy_process_reader::ReaderSession::attach() {
+                    Ok(attached) => {
+                        session = Some(attached);
+                        let _ = app_handle.emit("auto-flask://status", "已连接 PoE2，正在读取生命与魔力");
+                    }
+                    Err(error) => {
+                        let _ = app_handle.emit("auto-flask://status", format!("等待 PoE2：{:?}", error));
+                        thread::sleep(Duration::from_secs(2));
+                        continue;
+                    }
+                }
+            }
+            let snapshot = match session.as_mut().expect("auto flask reader attached").read_vitals() {
+                Ok(snapshot) => snapshot,
+                Err(error) => {
+                    session = None;
+                    let _ = app_handle.emit("auto-flask://status", format!("生命/魔力读取失败：{:?}", error));
+                    thread::sleep(Duration::from_millis(500));
+                    continue;
+                }
+            };
+            let now_ms = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
+            let life = snapshot.life.map(|v| auto_flask::ResourcePercent {
+                current: u64::from(v.current), maximum: u64::from(v.maximum),
+            });
+            let mana = snapshot.mana.map(|v| auto_flask::ResourcePercent {
+                current: u64::from(v.current), maximum: u64::from(v.maximum),
+            });
+            // A方案：复刻旧版阈值触发逻辑，不读取药剂充能。
+            // 资源数据无效时 evaluate 会拒绝触发；仅在游戏前台时才发送输入。
+            let candidates = auto_flask::evaluate(
+                &config,
+                life,
+                mana,
+                auto_flask::FlaskReadiness {
+                    life_has_charges: Some(true),
+                    mana_has_charges: Some(true),
+                },
+                auto_flask::FlaskClock {
+                    now_ms,
+                    last_life_trigger_ms: last_life_trigger,
+                    last_mana_trigger_ms: last_mana_trigger,
+                },
+            );
+            for trigger in candidates {
+                match send_flask_key_if_game_focused(snapshot.pid, &trigger.key) {
+                    Ok(()) => {
+                        match trigger.kind {
+                            auto_flask::FlaskKind::Life => last_life_trigger = Some(now_ms),
+                            auto_flask::FlaskKind::Mana => last_mana_trigger = Some(now_ms),
+                        }
+                        let message = format!(
+                            "{}药剂触发：{}%，已发送 {} 号键",
+                            if trigger.kind == auto_flask::FlaskKind::Life { "生命" } else { "魔力" },
+                            trigger.observed_percent, trigger.key
+                        );
+                        let _ = app_handle.emit("auto-flask://status", message.clone());
+                        debug_log::append("auto_flask.trigger", serde_json::json!({
+                            "pid": snapshot.pid, "kind": format!("{:?}", trigger.kind),
+                            "percent": trigger.observed_percent, "key": trigger.key,
+                        }));
+                    }
+                    Err(error) => {
+                        let _ = app_handle.emit("auto-flask://status", error);
+                    }
+                }
+            }
+            thread::sleep(Duration::from_millis(150));
+        }
+    });
 }
 
 #[cfg(target_os = "windows")]
