@@ -162,7 +162,7 @@ const TEXT: Record<string, string> = {
   "Waystone Metadata Hotkey": "地图石信息扫描快捷键",
   "Copies the hovered waystone into Atlas and arms it for the next map. It does not replace the item scan card.": "将鼠标悬停的地图石复制到异界地图页，并为下一张地图做好准备。此操作不会替换物品扫描卡片。",
   "Trade Search Hotkey": "交易搜索快捷键",
-  "Copies the hovered item into the trade search.": "将鼠标悬停的物品复制到交易搜索。", ,
+  "Copies the hovered item into the trade search.": "将鼠标悬停的物品复制到交易搜索。",
   "Example: fortress path east, skip chilled ground maps, save logbooks for later.": "例如：堡垒路线向东，跳过冰缓地面地图，日志留待之后使用。",
   "No recognized map modifier lines yet.": "尚未识别到地图词缀。",
   "reward": "奖励", "warnings": "条警告", "warning": "警告", "danger": "危险", "Waypoint": "传送点",
