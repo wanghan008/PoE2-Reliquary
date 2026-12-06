@@ -175,24 +175,24 @@ const TEXT: Record<string, string> = {
   // Window chrome, modal/preview controls, tooltips and accessibility text.
   "Trade league": "交易赛季", "Line mode": "精简模式", "Exit": "退出",
   "Overlay panels": "悬浮面板", "Mark note complete": "标记备忘事项为完成",
-  "PoE.ninja character URL": "PoE.ninja 角色链接",
-  "Paste a PoB export code or readable build text.": "粘贴 PoB 导出代码或可读的角色配置文本。",
+
+
   "Clickable item specifications": "可点击的物品属性",
-  "Rebuild trade search with this item value": "使用此物品数值重新生成交易搜索",
+
   "Copy a stash pricing note from the median estimate": "复制基于中位数估价的仓库备注",
   "Open latest filtered search": "打开最近一次筛选搜索",
   "Filter listings by buyout price mode": "按一口价模式筛选挂单",
   "Normalize listing prices into currency": "将挂单价格换算为指定货币",
   "Listed time": "上架时间", "Exchange pricing is not wired yet": "兑换物品估价功能尚未接入",
-  "Current value": "当前数值", "Minimum value": "最小值",
+ "Minimum value": "最小值",
   "Maximum value": "最大值", "MAX": "最大值",
   "Click to inspect this exact listing": "点击查看这条挂单的详细信息",
   "Search exchange items": "搜索兑换物品",
   "Search items...": "搜索物品...", "Task, link, or reminder...": "任务、链接或提醒...",
   "Optional link": "可选链接", "Checklist lines, one per row": "清单内容，每行一项",
   "Toggle note": "切换备忘完成状态", "Checklist progress": "清单进度",
-  "Example: fortress path east, skip chilled ground maps, save logbooks for later.": "例如：堡垒路线向东，跳过冰缓地面地图，日志留待之后使用。",
-  "Enable Discord Rich Presence": "启用 Discord 游戏状态显示",
+
+
   "Remove from Favorites": "从收藏中移除", "Pin to Favorites": "添加到收藏",
   "Pinned": "已收藏", "Pin": "收藏", "Soon": "即将推出",
   "Prices in": "价格单位：", "equivalent": "等价",
@@ -205,11 +205,11 @@ const TEXT: Record<string, string> = {
   "Importing PoE.ninja character snapshot...": "正在导入 PoE.ninja 角色快照...",
   "Paste a PoB export code or readable build text first.": "请先粘贴 PoB 导出代码或可读的角色配置文本。",
   "Importing local PoB/build snapshot...": "正在导入本地 PoB/角色配置快照...",
-  "Unable to save Atlas focus locally.": "无法在本地保存异界地图目标。",
+
   "Unable to save exchange watchlist locally.": "无法在本地保存兑换收藏列表。",
   "Unable to save temple layout locally.": "无法在本地保存神庙布局。",
   "Unable to save notes locally.": "无法在本地保存备忘事项。",
-  "Unable to save local visual settings.": "无法保存本地外观设置。",
+
   "Destabilization simulated.": "已模拟不稳定化操作。",
   "No valid destabilization targets.": "没有有效的不稳定化目标。",
   "Destabilization undone.": "已撤销不稳定化操作。",
@@ -221,13 +221,13 @@ const TEXT: Record<string, string> = {
   "Loading cached exchange overview": "正在加载缓存的兑换概览",
   "Checking matched listings...": "正在检查匹配的挂单...",
   "Routing exchange-style item into the cached category overview...": "正在将兑换类物品转入缓存的类别概览...",
-  "No character linked": "尚未关联角色",
+
   "Unknown": "未知", "Unknown item": "未知物品"
 };
 
 const ATTRIBUTES: Record<string, string> = {
-  "Search exchange items": "搜索兑换物品",
-  "Clickable item specifications": "可点击的物品属性",
+
+
 };
 
 function translateString(value: string): string {
