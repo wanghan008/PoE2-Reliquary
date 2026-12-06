@@ -118,6 +118,7 @@ import {
   type MotionTabId,
 } from "./ui-motion";
 import { createReliquaryMotionRuntime } from "./motion-runtime";
+import { installChineseUi } from "./zh-cn";
 
 type GuideStep = {
   text: string;
@@ -497,6 +498,8 @@ const WAYSTONE_ARM_TIMEOUT_MS = 15 * 60 * 1000;
 if (!root) {
   throw new Error("Lumen-Scan root element was not found.");
 }
+
+installChineseUi(root);
 
 const state: AppState = {
   scanned_item: null,
