@@ -4341,6 +4341,9 @@ fn spawn_live_navigation_worker(app_handle: tauri::AppHandle) {
                             ..Default::default()
                         }
                     );
+                    if let Some(overlay) = app_handle.get_webview_window("live-navigation-overlay") {
+                        let _ = overlay.hide();
+                    }
                     thread::sleep(Duration::from_millis(500));
                     continue;
                 }
