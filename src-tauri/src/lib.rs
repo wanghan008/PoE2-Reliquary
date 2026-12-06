@@ -4161,8 +4161,8 @@ fn align_live_navigation_overlay(app_handle: &tauri::AppHandle, bounds: GameClie
 #[cfg(target_os = "windows")]
 fn live_navigation_frame_from_snapshot(
     snapshot: &legacy_process_reader::ReaderStatus,
-    viewport_width: u32,
-    viewport_height: u32,
+    viewport_width: f64,
+    viewport_height: f64,
 ) -> live_navigation::NavigationFrame {
     use live_navigation::{GridPoint, NavigationFrame, OverlayPoint, TargetKind, TerrainGrid};
     use legacy_live_reader::{world_to_screen, WorldPosition, WORLD_TO_GRID};
@@ -4198,7 +4198,7 @@ fn live_navigation_frame_from_snapshot(
         frame.status = "玩家坐标不在 Terrain 网格范围内，已清空旧标记".to_string();
         return frame;
     }
-    let player_screen = world_to_screen(player, matrix, viewport_width as f64, viewport_height as f64);
+    let player_screen = world_to_screen(player, matrix, viewport_width, viewport_height);
     if player_screen.is_none() {
         frame.status = "玩家 Camera 投影无效，已清空旧标记".to_string();
         return frame;
@@ -4208,7 +4208,7 @@ fn live_navigation_frame_from_snapshot(
     for entity in &snapshot.entities {
         let Some(classification) = live_navigation::classify_target(&entity.metadata, "", false) else { continue; };
         let world = WorldPosition { x: entity.world[0], y: entity.world[1], z: entity.world[2] };
-        let Some((x, y)) = world_to_screen(world, matrix, viewport_width as f64, viewport_height as f64) else { continue; };
+        let Some((x, y)) = world_to_screen(world, matrix, viewport_width, viewport_height) else { continue; };
         let target_grid = GridPoint {
             x: (world.x / WORLD_TO_GRID).round().max(0.0) as usize,
             y: (world.y / WORLD_TO_GRID).round().max(0.0) as usize,
@@ -4233,7 +4233,7 @@ fn live_navigation_frame_from_snapshot(
                     y: cell.y as f32 * WORLD_TO_GRID,
                     z: player.z,
                 };
-                if let Some((px, py)) = world_to_screen(point_world, matrix, viewport_width as f64, viewport_height as f64) {
+                if let Some((px, py)) = world_to_screen(point_world, matrix, viewport_width, viewport_height) {
                     projected.push(OverlayPoint { x: px, y: py, label: String::new(), kind });
                 } else {
                     all_valid = false;
@@ -4341,7 +4341,17 @@ fn spawn_live_navigation_worker(app_handle: tauri::AppHandle) {
                 continue;
             }
 
-            let frame = live_navigation_frame_from_snapshot(&snapshot, bounds.width, bounds.height);
+            let scale = app_handle.get_webview_window("live-navigation-overlay")
+                .and_then(|window| window.scale_factor().ok())
+                .filter(|value| value.is_finite() && *value > 0.0)
+                .unwrap_or(1.0);
+            // Camera projection and the HTML canvas both use logical pixels. Window placement
+            // remains physical-pixel aligned to the game's client rectangle.
+            let frame = live_navigation_frame_from_snapshot(
+                &snapshot,
+                bounds.width as f64 / scale,
+                bounds.height as f64 / scale,
+            );
             let _ = publish_live_navigation_frame(&app_handle, &runtime, frame);
             thread::sleep(Duration::from_millis(500));
         }
