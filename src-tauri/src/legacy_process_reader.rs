@@ -67,6 +67,13 @@ mod win {
         pub status: String,
     }
 
+    #[derive(Debug, Clone, Copy)]
+    pub struct PlayerVitalsSnapshot {
+        pub pid: u32,
+        pub life: Option<VitalPool>,
+        pub mana: Option<VitalPool>,
+    }
+
     /// Legacy poe2radar2 VitalStruct values. These offsets are compatibility
     /// data only and must be compared with the in-game HUD before automation.
     #[derive(Debug, Clone, Copy)]
@@ -382,6 +389,18 @@ mod win {
                 module_base,
                 module_size,
                 game_state_slot: validated[0].0,
+            })
+        }
+
+        /// Read only player vitals for the automatic flask worker. This avoids
+        /// copying terrain and enumerating entities on every short polling tick.
+        pub fn read_vitals(&mut self) -> Result<PlayerVitalsSnapshot, ReaderError> {
+            let (_igs, _area, player) = resolve_game_state(self.process.0, self.game_state_slot)?;
+            let life_component = component(self.process.0, player, "Life");
+            Ok(PlayerVitalsSnapshot {
+                pid: self.pid,
+                life: read_vital_pool(self.process.0, life_component, 0x1B0),
+                mana: read_vital_pool(self.process.0, life_component, 0x208),
             })
         }
 
