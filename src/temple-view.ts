@@ -117,7 +117,7 @@ export function renderTemplePanel(model: TempleViewModel) {
               <small>${escapeHtml(inspectedRoom.description)}</small>
             </div>
           </div>
-          ${selectedCell ? renderCellControls(selectedCell) : "<p>Select a tile to edit its tier or clear it.</p>"}
+          ${selectedCell ? renderCellControls(selectedCell) : "<p>选择一个房间格子以调整阶级或清空格子。</p>"}
           ${hint ? `
             <div class="temple-hint ${hint.satisfied ? "is-satisfied" : ""}">
               <strong>${escapeHtml(hint.title)}</strong>
@@ -299,7 +299,7 @@ function renderTempleCellInfo(
         ${renderRoomIcon(roomId, 28)}
         <div>
           <strong>${escapeHtml(room.name)}</strong>
-          <span>${tier > 0 ? `Tier ${tier}` : "Unassigned"} · ${escapeHtml(room.category)}</span>
+          <span>${tier > 0 ? `房间阶级 ${tier}` : "未分配"} · ${escapeHtml(room.category)}</span>
         </div>
       </header>
       <div class="temple-cell-info-effect">
@@ -388,7 +388,7 @@ function uniqueTempleRooms(roomIds: TempleRoomId[]) {
 function renderCellControls(cell: TempleCell) {
   const room = TEMPLE_ROOMS[cell.roomId];
   if (cell.roomId === "empty") {
-    return "<p>This tile is empty. Pick a room from the left, then click this tile.</p>";
+    return "<p>此格子为空。请先从左侧选择房间，再点击此格子放置。</p>";
   }
   const lockable = isLockableCell(cell);
 
@@ -442,7 +442,7 @@ function renderDestabilizationPanel(model: TempleViewModel, selectedCell: Temple
       </div>
       <small class="temple-destabilization-status">${escapeHtml(status)}</small>
       ${selectedCell && isLockableCell(selectedCell) ? `
-        <small class="temple-destabilization-note">${selectedTargetable ? "Selected room can be targeted." : "Selected room is protected by connectivity."}</small>
+        <small class="temple-destabilization-note">${selectedTargetable ? "所选房间可以作为目标。" : "所选房间受连通性保护，无法作为目标。"}</small>
       ` : ""}
     </div>
   `;
@@ -457,7 +457,7 @@ function renderActiveBonuses(layout: TempleLayoutState) {
     || summary.modifierSources.length;
 
   if (!hasEffects) {
-    return "<p>No room bonuses yet.</p>";
+    return "<p>当前还没有房间加成。</p>";
   }
 
   return `
@@ -498,7 +498,7 @@ function renderEffectEntry(effect: TempleEffectEntry) {
         ${formatEffectValue(effect.baseValue, effect.unit)}
         ${changed ? `-> ${formatEffectValue(effect.finalValue, effect.unit)}` : ""}
       </span>
-      ${effect.hasDiminishingReturns ? `<em title="Diminishing returns applied">DR</em>` : ""}
+      ${effect.hasDiminishingReturns ? `<em title="已应用收益递减">DR</em>` : ""}
     </article>
   `;
 }

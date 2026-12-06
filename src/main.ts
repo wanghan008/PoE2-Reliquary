@@ -118,6 +118,7 @@ import {
   type MotionTabId,
 } from "./ui-motion";
 import { createReliquaryMotionRuntime } from "./motion-runtime";
+import { installChineseUi } from "./zh-cn";
 
 type GuideStep = {
   text: string;
@@ -497,6 +498,8 @@ const WAYSTONE_ARM_TIMEOUT_MS = 15 * 60 * 1000;
 if (!root) {
   throw new Error("Lumen-Scan root element was not found.");
 }
+
+installChineseUi(root);
 
 const state: AppState = {
   scanned_item: null,
@@ -2238,7 +2241,9 @@ function compactLineHasMapDetail(line: AtlasCompactLineState) {
 }
 
 function renderCompactIndicator(indicator: AtlasCompactIndicator, index = 0) {
-  return `<span class="compact-indicator compact-indicator-${escapeAttribute(indicator.tone)} compact-indicator-${escapeAttribute(indicator.label.toLowerCase())}" style="--chip-index:${index}"><b>${escapeHtml(indicator.label)}</b><span>${escapeHtml(indicator.value)}</span></span>`;
+  const displayLabel: Record<string, string> = { Pack: "怪群", Rare: "稀有", Exp: "经验" };
+  const label = displayLabel[indicator.label] ?? indicator.label;
+  return `<span class="compact-indicator compact-indicator-${escapeAttribute(indicator.tone)} compact-indicator-${escapeAttribute(indicator.label.toLowerCase())}" style="--chip-index:${index}"><b>${escapeHtml(label)}</b><span>${escapeHtml(indicator.value)}</span></span>`;
 }
 
 function setCompactSeverityClass(element: HTMLElement, severity: AtlasCompactSeverity) {
