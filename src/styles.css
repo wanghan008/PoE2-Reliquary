@@ -1848,6 +1848,47 @@ kbd {
   background: rgba(9, 9, 10, 0.96);
 }
 
+.auto-flask-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+
+.auto-flask-settings > div:first-child {
+  padding: 2px 2px 0;
+}
+
+.auto-flask-settings > div:first-child h3 {
+  margin: 2px 0 4px;
+  color: #fff0f1;
+  font-family: "Boska", serif;
+}
+
+.auto-flask-settings > div:first-child p:not(.section-label),
+.auto-flask-settings .settings-field small {
+  color: var(--vellum-muted);
+}
+
+.auto-flask-settings .settings-grid {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.auto-flask-settings .settings-field:has(input:disabled),
+.auto-flask-settings .settings-field:has(select:disabled) {
+  opacity: 0.55;
+}
+
+.auto-flask-settings .settings-note {
+  margin: 0;
+  color: var(--vellum-muted);
+  font-size: 11px;
+}
+
 .settings-field-static {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
