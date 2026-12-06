@@ -5201,6 +5201,9 @@ function renderSettingsPanel() {
 
   return `
     <section class="settings-panel">
+      <div class="settings-fullscreen-toolbar">
+        <button class="action-button settings-fullscreen-button" data-settings-fullscreen type="button" aria-label="Toggle fullscreen settings">⛶ 全屏设置</button>
+      </div>
       <div class="settings-hero">
         <div>
           <p class="section-label">Settings</p>
@@ -5208,7 +5211,6 @@ function renderSettingsPanel() {
           <p>Visual controls apply instantly and stay local to this machine.</p>
         </div>
         <div class="settings-hero-actions">
-          <button class="action-button settings-fullscreen-button" data-settings-fullscreen type="button" aria-label="Toggle fullscreen settings">全屏设置</button>
           <button class="action-button settings-reset-button" data-reset-visual-settings type="button">Reset visuals</button>
         </div>
       </div>
