@@ -46,13 +46,13 @@ pub mod offsets {
 
 /// GameHelper2/Radar 2026-09 GameStates signature. The displacement bytes are wildcards.
 /// A match must be unique before its RIP-relative slot can be trusted.
-pub const GAME_STATE_PATTERN: [Option<u8>; 29] = [
+pub const GAME_STATE_PATTERN: [Option<u8>; 31] = [
     Some(0x48), Some(0x39), Some(0x2D), None, None, None, None,
     Some(0x0F), Some(0x85), None, None, None, None,
     Some(0xB9), None, None, None, None,
     Some(0xE8), None, None, None, None,
     Some(0x48), Some(0x8B), Some(0xF8),
-    Some(0x48), Some(0x89), Some(0x44), // truncated tail is not used for matching
+    Some(0x48), Some(0x89), Some(0x44), Some(0x24), Some(0x50),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
