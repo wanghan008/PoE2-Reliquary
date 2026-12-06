@@ -329,36 +329,79 @@ mod win {
         result
     }
 
-    pub fn read_once()->Result<ReaderStatus,ReaderError>{
-        let pid=find_process()?;
-        let process=Handle(unsafe{OpenProcess(PROCESS_VM_READ|PROCESS_QUERY_LIMITED_INFORMATION,0,pid)});
-        if process.0.is_null(){return Err(ReaderError::OpenProcessFailed)}
-        let (base,size)=main_module(pid)?;
-        let image=read_module(process.0,base,size)?;
-        let slots=scan_game_state_slots(&image,base)?;
-        // A signature hit is only a candidate. Accept exactly one candidate whose complete
-        // GameState -> InGameState -> AreaInstance -> LocalPlayer -> Metadata chain validates.
-        let mut validated=Vec::new();
-        for slot in slots {
-            if let Ok((igs,area,player))=resolve_game_state(process.0,slot) {
-                let gs=ptr(process.0,slot);
-                if gs!=0 { validated.push((slot,gs,igs,area,player)); }
+    pub struct ReaderSession {
+        process: Handle,
+        pid: u32,
+        module_base: u64,
+        module_size: u32,
+        game_state_slot: u64,
+    }
+
+    impl ReaderSession {
+        /// Attach once and resolve the legacy root signature once. The process handle remains
+        /// read-only and is reused for subsequent polling ticks.
+        pub fn attach() -> Result<Self, ReaderError> {
+            let pid = find_process()?;
+            let process = Handle(unsafe { OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
+            if process.0.is_null() { return Err(ReaderError::OpenProcessFailed); }
+            let (module_base, module_size) = main_module(pid)?;
+            let image = read_module(process.0, module_base, module_size)?;
+            let slots = scan_game_state_slots(&image, module_base)?;
+            let mut validated = Vec::new();
+            for slot in slots {
+                if let Ok((igs, area, player)) = resolve_game_state(process.0, slot) {
+                    let game_state = ptr(process.0, slot);
+                    if game_state != 0 { validated.push((slot, game_state, igs, area, player)); }
+                }
             }
+            validated.sort_unstable();
+            validated.dedup();
+            if validated.len() != 1 { return Err(ReaderError::NoUniqueGameState); }
+            Ok(Self {
+                process,
+                pid,
+                module_base,
+                module_size,
+                game_state_slot: validated[0].0,
+            })
         }
-        validated.sort_unstable();
-        validated.dedup();
-        if validated.len()!=1 { return Err(ReaderError::NoUniqueGameState); }
-        let (_slot,gs,igs,area,player)=validated[0];
-        let world=entity_world(process.0,player);
-        let camera_matrix=read_camera_matrix(process.0,igs);
-        let (w,h,cells)=read_terrain(process.0,area)?;
-        let entities=read_awake_entities(process.0,area);
-        Ok(ReaderStatus{pid,module_base:base,module_size:size,game_state:gs,in_game_state:igs,area_instance:area,local_player:player,player_world:world,camera_matrix,terrain_width:w,terrain_height:h,terrain_cells:cells,entities,status:"旧版只读数据已读取；版本与坐标投影仍待实机校验".into()})
+
+        /// Read one live snapshot from the already attached process.
+        pub fn read_snapshot(&mut self) -> Result<ReaderStatus, ReaderError> {
+            let (igs, area, player) = resolve_game_state(self.process.0, self.game_state_slot)?;
+            let game_state = ptr(self.process.0, self.game_state_slot);
+            if game_state == 0 { return Err(ReaderError::NotInGame); }
+            let player_world = entity_world(self.process.0, player);
+            let camera_matrix = read_camera_matrix(self.process.0, igs);
+            let (terrain_width, terrain_height, terrain_cells) = read_terrain(self.process.0, area)?;
+            let entities = read_awake_entities(self.process.0, area);
+            Ok(ReaderStatus {
+                pid: self.pid,
+                module_base: self.module_base,
+                module_size: self.module_size,
+                game_state,
+                in_game_state: igs,
+                area_instance: area,
+                local_player: player,
+                player_world,
+                camera_matrix,
+                terrain_width,
+                terrain_height,
+                terrain_cells,
+                entities,
+                status: "旧版只读数据已读取；当前客户端版本仍需实机校验".into(),
+            })
+        }
+    }
+
+    pub fn read_once() -> Result<ReaderStatus, ReaderError> {
+        let mut session = ReaderSession::attach()?;
+        session.read_snapshot()
     }
 }
 
 #[cfg(target_os = "windows")]
-pub use win::{read_once, LiveEntity, ReaderError, ReaderStatus};
+pub use win::{read_once, LiveEntity, ReaderError, ReaderSession, ReaderStatus};
 
 #[cfg(not(target_os = "windows"))]
 pub fn read_once() -> Result<(), &'static str> { Err("PoE2 legacy process reader is Windows-only") }
