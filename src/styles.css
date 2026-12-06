@@ -7706,7 +7706,7 @@ kbd {
 .settings-fullscreen-button {
   min-width: 112px;
   border: 1px solid hsl(var(--accent-hue, 355) 78% 62% / 0.68);
-  background: linear-gradient(180deg, hsl(var(--accent-hue, 70%) 56% 23% / 0.9), rgba(22, 7, 10, 0.96));
+  background: linear-gradient(180deg, hsl(var(--accent-hue, 355) 56% 23% / 0.9), rgba(22, 7, 10, 0.96));
   color: #fff0f1;
 }
 
