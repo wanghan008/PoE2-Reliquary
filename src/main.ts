@@ -1201,6 +1201,7 @@ const SETTINGS_STORAGE_KEY = "reliquary.runic.ui.settings";
 let discordPresenceStatus: DiscordPresenceStatus | null = null;
 let lastSyncedDiscordPresenceEnabled: boolean | null = null;
 let appSettings = readAppSettings();
+let liveNavigationStatus = "正在连接导航服务…";
 applyAppSettings(appSettings);
 loadCampaignProgress();
 loadCampaignZoneData();
@@ -5346,7 +5347,7 @@ function renderSettingsPanel() {
             </label>
           </div>
           <p class="settings-note">提示：总开关默认关闭。实时读取器尚未提供经过验证的地图数据，因此暂时不会显示标记或路线。</p>
-          <p class="settings-note" data-live-navigation-status>正在连接导航服务…</p>
+          <p class="settings-note" data-live-navigation-status>${escapeHtml(liveNavigationStatus)}</p>
         </section>
 
         <section class="settings-field settings-field-wide auto-flask-settings" aria-labelledby="auto-flask-title">
@@ -5853,9 +5854,15 @@ function syncLiveNavigationSettings() {
     ritualAltarEnabled: appSettings.showRitualAltar,
     routeEnabled: appSettings.showNavigationRoute,
   }).then((view) => {
+    liveNavigationStatus = view.status;
     const status = root?.querySelector<HTMLElement>("[data-live-navigation-status]");
-    if (status) status.textContent = view.status;
-  }).catch((error) => pushStatus("navigation", String(error)));
+    if (status) status.textContent = liveNavigationStatus;
+  }).catch((error) => {
+    liveNavigationStatus = `导航服务连接失败：${String(error)}`;
+    const status = root?.querySelector<HTMLElement>("[data-live-navigation-status]");
+    if (status) status.textContent = liveNavigationStatus;
+    pushStatus("navigation", String(error));
+  });
 }
 
 function saveAppSettings() {
