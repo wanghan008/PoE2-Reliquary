@@ -445,7 +445,11 @@ impl NavigationRuntime {
         } else {
             Vec::new()
         };
-        let visible_route = if settings.enabled && settings.route_enabled && frame.source_ready {
+        let route_target_enabled = frame.route.first().map(|point| match point.kind {
+            TargetKind::TempleEntrance => settings.temple_entrance_enabled,
+            TargetKind::RitualAltar => settings.ritual_altar_enabled,
+        }).unwrap_or(false);
+        let visible_route = if settings.enabled && settings.route_enabled && route_target_enabled && frame.source_ready {
             frame.route.clone()
         } else {
             Vec::new()
@@ -500,6 +504,29 @@ mod runtime_tests {
         }).unwrap();
         assert_eq!(state.visible_targets.len(), 1);
         assert_eq!(state.visible_targets[0].kind, TargetKind::TempleEntrance);
+        assert!(state.visible_route.is_empty());
+    }
+
+    #[test]
+    fn route_is_hidden_when_its_target_category_is_disabled() {
+        let runtime = NavigationRuntime::default();
+        runtime.set_settings(NavigationSettings {
+            enabled: true,
+            temple_entrance_enabled: true,
+            ritual_altar_enabled: false,
+            route_enabled: true,
+        }).unwrap();
+        let state = runtime.publish_frame(NavigationFrame {
+            targets: vec![point(TargetKind::TempleEntrance, 10.0)],
+            route: vec![
+                point(TargetKind::RitualAltar, 15.0),
+                point(TargetKind::RitualAltar, 25.0),
+            ],
+            source_ready: true,
+            status: "ready".into(),
+            captured_at_epoch_ms: 2,
+        }).unwrap();
+        assert_eq!(state.visible_targets.len(), 1);
         assert!(state.visible_route.is_empty());
     }
 
