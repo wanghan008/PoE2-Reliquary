@@ -101,3 +101,21 @@
 - Terrain coordinates must be calibrated against the game's live terrain origin before A* output is considered display-ready.
 - No continuous polling worker currently publishes frames. `publish_live_navigation_frame` remains the guarded publication bridge; it must receive only a fully validated frame.
 - All process access remains read-only. No process writes, injection, or movement input are performed.
+
+## Continuous legacy-reader bridge (2026-12-06)
+
+The Windows runtime now has a persistent, read-only `ReaderSession`:
+
+- Attaches to the PoE2 process once, scans the main module's PE `.text` section once, and retains the read-only process handle and validated GameState slot.
+- Re-resolves the in-game pointer chain and reads player position, Camera matrix, packed Terrain, and AwakeEntities on each polling tick.
+- A Windows worker polls at 500 ms while the navigation master switch is enabled. Turning it off drops the session and hides the overlay.
+- The worker locates the game window, reads its client rectangle in physical pixels, aligns the transparent overlay to that rectangle, and converts Camera projection coordinates to logical pixels using the overlay scale factor.
+- Only exact classifier matches for the selected Temple entrance and Ritual altar metadata are considered. The eight nearest candidates are considered for A* per tick; world XY is converted with Radar's `250/23` world-to-grid ratio.
+- The best reachable target route is projected through the same Camera matrix and published through `publish_live_navigation_frame`.
+- Any failed process read, missing game window, invalid player/grid/camera data, or overlay alignment error publishes an empty non-ready frame so stale markers and routes are cleared.
+
+### Explicit legacy-profile limitation
+
+This worker uses the audited September 2026 legacy offsets because that is the profile explicitly requested for this phase. It does not prove that those offsets still match the currently installed PoE2 client. A structurally plausible read can still be wrong after a game patch. Keep the feature opt-in, inspect the reported status, and treat the first in-game run as a validation session. It remains strictly read-only: no process writes, injection, or character movement input.
+
+The current pipeline is an integration prototype, not a verified navigation release. The Ritual metadata match, terrain orientation/grid origin assumptions, camera projection, and overlay alignment still require visual comparison in the running game before relying on the route.
