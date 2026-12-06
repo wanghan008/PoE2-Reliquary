@@ -65,3 +65,23 @@
 - 目前没有已验证的 PoE2 进程内存/地图读取器调用 `publish_live_navigation_frame`。
 - 没有经过实测的游戏坐标到屏幕坐标投影，因此真实游戏中暂时仍不会出现目标或路线。
 - `source_ready` 必须由未来读取器在客户端版本、地图布局和坐标转换均通过验证后才设置为 true。禁止通过静态假数据打开显示。
+
+
+## 第三阶段：旧版 Radar 读取数据兼容基线
+
+新增 `src-tauri/src/legacy_live_reader.rs`，将 poe2radar2 的旧版数据布局独立封装为 `poe2radar2-legacy-2026-09-05` 配置：
+
+- 收录 GameState / InGameState / AreaInstance / Entity / Render / Terrain 等关键偏移。
+- 收录 Radar 2026-09 GameStates AOB 特征签名，后续只允许唯一匹配后解析根指针。
+- 实现地形 walkable packed-nibble 解码（低 nibble 在前，高 nibble 在后）。
+- 实现世界坐标到 grid 坐标转换（250/23）和 Radar 38.7° 等距投影。
+- 对地形尺寸、字节数、坐标和投影比例做边界校验，并添加单元测试。
+
+**当前进度边界（必须明确）：**
+- 目前完成的是旧版偏移档案、AOB 签名常量和纯数据解码/投影算法；尚未实现 Windows 进程附加、ReadProcessMemory、GameState 根指针解析、实体树遍历，也尚未将这些数据喂给 `publish_live_navigation_frame`。
+- 旧版签名来自 Radar 源码注释中的 2026-09 版本，GameState 中部分结构仍有 GH2 drift 标记；该资料不是 2026-12 客户端实测结果。
+- 当前坐标投影函数使用 Radar 地图视图的 38.7°公式，仍需读取实际地图中心与缩放值校准，不能直接视为全屏世界坐标投影。
+- 未确认 Ritual altar 实体 metadata 之前，不会将普通 Ritual POI 或 RitualClearing 地形块冒充祭坛坐标。
+- 任何未解析/多重匹配/无效尺寸/区域切换情况都必须清空帧，不输出旧坐标。
+
+下一步是实现只读进程访问和根指针解析，再接入玩家 Render 坐标、terrain grid 与实体 metadata。通过本机实测后，才允许设置 `source_ready=true`。
