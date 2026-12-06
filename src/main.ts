@@ -2241,7 +2241,9 @@ function compactLineHasMapDetail(line: AtlasCompactLineState) {
 }
 
 function renderCompactIndicator(indicator: AtlasCompactIndicator, index = 0) {
-  return `<span class="compact-indicator compact-indicator-${escapeAttribute(indicator.tone)} compact-indicator-${escapeAttribute(indicator.label.toLowerCase())}" style="--chip-index:${index}"><b>${escapeHtml(indicator.label)}</b><span>${escapeHtml(indicator.value)}</span></span>`;
+  const displayLabel: Record<string, string> = { Pack: "怪群", Rare: "稀有", Exp: "经验" };
+  const label = displayLabel[indicator.label] ?? indicator.label;
+  return `<span class="compact-indicator compact-indicator-${escapeAttribute(indicator.tone)} compact-indicator-${escapeAttribute(indicator.label.toLowerCase())}" style="--chip-index:${index}"><b>${escapeHtml(label)}</b><span>${escapeHtml(indicator.value)}</span></span>`;
 }
 
 function setCompactSeverityClass(element: HTMLElement, severity: AtlasCompactSeverity) {
