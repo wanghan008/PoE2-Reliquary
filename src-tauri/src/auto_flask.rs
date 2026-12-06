@@ -210,21 +210,28 @@ mod tests {
             FlaskClock::default(),
         ).is_empty());
 
-        assert!(evaluate(
+        // Unknown life data blocks only the life slot; the independently valid mana
+        // sample must not be mistaken for an unknown resource.
+        let mana_only = evaluate(
             &sample_config(),
             None,
             Some(ResourcePercent { current: 1, maximum: 100 }),
             ready_both(),
             FlaskClock::default(),
-        ).is_empty());
+        );
+        assert_eq!(mana_only.len(), 1);
+        assert_eq!(mana_only[0].kind, FlaskKind::Mana);
 
-        assert!(evaluate(
+        // Unknown mana data blocks the mana slot while the valid life slot remains eligible.
+        let life_only = evaluate(
             &sample_config(),
             Some(ResourcePercent { current: 1, maximum: 100 }),
             None,
             ready_both(),
             FlaskClock::default(),
-        ).is_empty());
+        );
+        assert_eq!(life_only.len(), 1);
+        assert_eq!(life_only[0].kind, FlaskKind::Life);
     }
 
     #[test]
