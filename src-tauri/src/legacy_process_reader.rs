@@ -139,18 +139,72 @@ mod win {
         let mut bytes=vec![0;size as usize]; read_exact(h,base,&mut bytes)?; Ok(bytes)
     }
 
-    fn scan_game_state_slot(image:&[u8], base:u64)->Result<u64,ReaderError>{
-        // Radar AOB: 48 39 2D ?? ?? ?? ?? 0F 85. rel32 belongs to the cmp instruction.
-        let mut candidates=Vec::new();
-        for i in 0..image.len().saturating_sub(9) {
-            if image[i]==0x48 && image[i+1]==0x39 && image[i+2]==0x2d && image[i+7]==0x0f && image[i+8]==0x85 {
-                let disp=i32::from_le_bytes([image[i+3],image[i+4],image[i+5],image[i+6]]) as i64;
-                let slot=(base as i64).checked_add(i as i64+7).and_then(|v|v.checked_add(disp)).unwrap_or(0);
-                if slot>=0x10000 && (slot as u64)<=MAX_USER_ADDRESS { candidates.push(slot as u64); }
+    fn read_u16(image: &[u8], offset: usize) -> Option<u16> {
+        Some(u16::from_le_bytes(image.get(offset..offset.checked_add(2)?)?.try_into().ok()?))
+    }
+
+    fn read_u32(image: &[u8], offset: usize) -> Option<u32> {
+        Some(u32::from_le_bytes(image.get(offset..offset.checked_add(4)?)?.try_into().ok()?))
+    }
+
+    /// Locate the loaded PE image's executable .text section. AOB scans must not search
+    /// headers, resources, or writable data sections.
+    fn pe_text_range(image: &[u8]) -> Result<std::ops::Range<usize>, ReaderError> {
+        if image.get(0..2) != Some(b"MZ") { return Err(ReaderError::ModuleNotFound); }
+        let pe = read_u32(image, 0x3c).ok_or(ReaderError::ModuleNotFound)? as usize;
+        if image.get(pe..pe.saturating_add(4)) != Some(b"PE\\0\\0") {
+            return Err(ReaderError::ModuleNotFound);
+        }
+        let section_count = read_u16(image, pe + 6).ok_or(ReaderError::ModuleNotFound)? as usize;
+        let optional_size = read_u16(image, pe + 20).ok_or(ReaderError::ModuleNotFound)? as usize;
+        if section_count == 0 || section_count > 96 { return Err(ReaderError::ModuleNotFound); }
+        let sections = pe.checked_add(24).and_then(|v| v.checked_add(optional_size))
+            .ok_or(ReaderError::ModuleNotFound)?;
+        for index in 0..section_count {
+            let at = sections.checked_add(index.checked_mul(40).ok_or(ReaderError::ModuleNotFound)?)
+                .ok_or(ReaderError::ModuleNotFound)?;
+            let header = image.get(at..at.checked_add(40).ok_or(ReaderError::ModuleNotFound)?)
+                .ok_or(ReaderError::ModuleNotFound)?;
+            if &header[0..5] != b".text" { continue; }
+            let virtual_size = u32::from_le_bytes(header[8..12].try_into().unwrap()) as usize;
+            let virtual_address = u32::from_le_bytes(header[12..16].try_into().unwrap()) as usize;
+            let raw_size = u32::from_le_bytes(header[16..20].try_into().unwrap()) as usize;
+            let size = if virtual_size == 0 { raw_size } else { virtual_size };
+            let end = virtual_address.checked_add(size).ok_or(ReaderError::ModuleNotFound)?;
+            if size == 0 || end > image.len() { return Err(ReaderError::ModuleNotFound); }
+            return Ok(virtual_address..end);
+        }
+        Err(ReaderError::ModuleNotFound)
+    }
+
+    fn scan_game_state_slots(image: &[u8], base: u64) -> Result<Vec<u64>, ReaderError> {
+        // Full GameHelper2/Radar signature; the jnz displacement and call target are wildcards.
+        const PATTERN: [Option<u8>; 30] = [
+            Some(0x48), Some(0x39), Some(0x2d), None, None, None, None,
+            Some(0x0f), Some(0x85), None, None, None, None,
+            Some(0xb9), None, None, None, None,
+            Some(0xe8), None, None, None, None,
+            Some(0x48), Some(0x8b), Some(0xf8),
+            Some(0x48), Some(0x89), Some(0x44), Some(0x24), Some(0x50),
+        ];
+        let text = pe_text_range(image)?;
+        let code = &image[text.clone()];
+        let mut candidates = Vec::new();
+        if code.len() < PATTERN.len() { return Err(ReaderError::NoUniqueGameState); }
+        for i in 0..=code.len() - PATTERN.len() {
+            if PATTERN.iter().enumerate().all(|(j, expected)| expected.map(|b| code[i + j] == b).unwrap_or(true)) {
+                let disp = i32::from_le_bytes(code[i + 3..i + 7].try_into().unwrap()) as i64;
+                let match_rva = text.start as i64 + i as i64;
+                let slot = (base as i64).checked_add(match_rva + 7)
+                    .and_then(|v| v.checked_add(disp)).unwrap_or(0);
+                if slot >= 0x10000 && slot as u64 <= MAX_USER_ADDRESS {
+                    candidates.push(slot as u64);
+                }
             }
         }
-        candidates.sort_unstable(); candidates.dedup();
-        if candidates.len()==1 { Ok(candidates[0]) } else { Err(ReaderError::NoUniqueGameState) }
+        candidates.sort_unstable();
+        candidates.dedup();
+        if candidates.is_empty() { Err(ReaderError::NoUniqueGameState) } else { Ok(candidates) }
     }
 
     fn resolve_game_state(h:*mut c_void, slot:u64)->Result<(u64,u64,u64),ReaderError>{
@@ -260,9 +314,20 @@ mod win {
         if process.0.is_null(){return Err(ReaderError::OpenProcessFailed)}
         let (base,size)=main_module(pid)?;
         let image=read_module(process.0,base,size)?;
-        let slot=scan_game_state_slot(&image,base)?;
-        let gs=ptr(process.0,slot);
-        let (igs,area,player)=resolve_game_state(process.0,slot)?;
+        let slots=scan_game_state_slots(&image,base)?;
+        // A signature hit is only a candidate. Accept exactly one candidate whose complete
+        // GameState -> InGameState -> AreaInstance -> LocalPlayer -> Metadata chain validates.
+        let mut validated=Vec::new();
+        for slot in slots {
+            if let Ok((igs,area,player))=resolve_game_state(process.0,slot) {
+                let gs=ptr(process.0,slot);
+                if gs!=0 { validated.push((slot,gs,igs,area,player)); }
+            }
+        }
+        validated.sort_unstable();
+        validated.dedup();
+        if validated.len()!=1 { return Err(ReaderError::NoUniqueGameState); }
+        let (_slot,gs,igs,area,player)=validated[0];
         let world=entity_world(process.0,player);
         let (w,h,cells)=read_terrain(process.0,area)?;
         let entities=read_awake_entities(process.0,area);
