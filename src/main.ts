@@ -5326,10 +5326,10 @@ function renderSettingsPanel() {
           <div>
             <p class="section-label">地图辅助</p>
             <h3 id="live-navigation-title">实时地图定位与导航</h3>
-            <p>分别控制神庙入口、Ritual 祭坛和 A* 路线的显示偏好。当前版本尚未接入游戏实时地图数据，开关会保存设置，但不会生成真实游戏标记。</p>
+            <p>已接入 Windows 旧版只读地图读取器。开启总开关后会尝试读取玩家、地形与实体，并实时计算目标位置和 A* 路线；旧版偏移仍需在当前游戏客户端实测确认。</p>
           </div>
           <label class="settings-field settings-field-toggle">
-            <span><strong>启用地图定位显示</strong><small>总开关。开启后允许显示下方选定的目标与路线（待实时读取器接入）。</small></span>
+            <span><strong>启用地图定位显示</strong><small>总开关。开启后启动只读读取线程并允许显示下方选定的目标与路线。</small></span>
             <input data-setting="liveNavigationEnabled" type="checkbox" ${appSettings.liveNavigationEnabled ? "checked" : ""} />
           </label>
           <div class="settings-grid">
@@ -5346,7 +5346,7 @@ function renderSettingsPanel() {
               <input data-setting="showNavigationRoute" type="checkbox" ${appSettings.showNavigationRoute ? "checked" : ""} ${appSettings.liveNavigationEnabled ? "" : "disabled"} />
             </label>
           </div>
-          <p class="settings-note">提示：总开关默认关闭。实时读取器尚未提供经过验证的地图数据，因此暂时不会显示标记或路线。</p>
+          <p class="settings-note">提示：总开关默认关闭。读取失败、窗口未找到或坐标校验失败时，会自动清空标记与路线；不会控制角色移动。</p>
           <p class="settings-note" data-live-navigation-status>${escapeHtml(liveNavigationStatus)}</p>
         </section>
 
