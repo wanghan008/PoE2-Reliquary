@@ -7832,3 +7832,67 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* One scroll container for the complete settings page; keep the toolbar fixed. */
+.panel[data-tab="settings"] > .settings-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-fullscreen-toolbar {
+  position: relative;
+  top: auto;
+  z-index: 5;
+  flex: none;
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 0 5px 18px 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--accent-hue, 355) 62% 42% / 0.9) rgba(15, 11, 7, 0.9);
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .settings-grid {
+  min-height: auto;
+  height: auto;
+  overflow: visible;
+  align-content: start;
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .settings-field-wide,
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .live-navigation-settings,
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .auto-flask-settings {
+  width: 100%;
+  min-width: 0;
+}
+
+.panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .settings-hero {
+  position: relative;
+  margin-top: 0;
+}
+
+@media (max-height: 760px) {
+  .panel[data-tab="settings"] > .settings-panel > .settings-scroll-area {
+    padding-bottom: 28px;
+  }
+
+  .panel[data-tab="settings"] > .settings-panel > .settings-scroll-area > .settings-hero {
+    padding: 10px;
+  }
+}
