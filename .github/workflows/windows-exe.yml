@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/simplified-chinese-ui
+      - feat/live-temple-ritual-navigation
   pull_request:
     branches:
       - main
@@ -42,6 +43,9 @@ jobs:
 
       - name: Run frontend tests
         run: npm test
+
+      - name: Run Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Windows installer (NSIS)
         run: npm run tauri:build -- --bundles nsis
