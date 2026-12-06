@@ -7316,6 +7316,12 @@ if (!isListingPreviewWindow && leagueElement) {
     }
   });
 
+  void listen<string>("navigation://worker-status", (event) => {
+    liveNavigationStatus = event.payload;
+    const status = root?.querySelector<HTMLElement>("[data-live-navigation-status]");
+    if (status) status.textContent = liveNavigationStatus;
+  });
+
   void listen<ScannedItem>("scan://item-updated", (event) => {
     loadingMoreMarketplaceResults = false;
     compactMode = false;
