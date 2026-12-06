@@ -7739,3 +7739,44 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Keep the settings fullscreen control immediately visible at the top. */
+.settings-fullscreen-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 8px;
+  margin: -4px -2px 0;
+  border: 1px solid hsl(var(--accent-hue, 355) 78% 62% / 0.42);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(20, 8, 11, 0.99), rgba(7, 6, 7, 0.98));
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.42);
+}
+
+.settings-fullscreen-toolbar .settings-fullscreen-button {
+  display: inline-flex !important;
+  visibility: visible !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 148px;
+  min-height: 38px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border-width: 2px;
+  box-shadow: 0 0 14px hsl(var(--accent-hue, 355) 78% 62% / 0.22);
+}
+
+@media (max-width: 760px) {
+  .settings-fullscreen-toolbar {
+    justify-content: stretch;
+  }
+
+  .settings-fullscreen-toolbar .settings-fullscreen-button {
+    width: 100%;
+  }
+}
