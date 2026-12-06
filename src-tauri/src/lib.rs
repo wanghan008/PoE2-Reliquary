@@ -43,6 +43,7 @@ mod hazards;
 mod item_parser;
 mod macros;
 mod map_context;
+pub mod live_navigation;
 mod map_ocr;
 mod price_check;
 pub mod source_truth;
