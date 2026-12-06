@@ -5354,10 +5354,10 @@ function renderSettingsPanel() {
           <div>
             <p class="section-label">战斗辅助</p>
             <h3 id="auto-flask-title">自动药剂</h3>
-            <p>配置生命与魔力百分比阈值。默认关闭；当前仅保存设置，尚未启用游戏数据读取或按键操作。</p>
+            <p>读取游戏内生命与魔力，低于阈值且 PoE2 处于前台时发送对应药剂槽位按键。默认关闭；使用旧版数据偏移，需先与当前客户端 HUD 核对。</p>
           </div>
           <label class="settings-field settings-field-toggle">
-            <span><strong>启用自动药剂</strong><small>总开关。游戏数据与输入方式完成验证前，请保持关闭。</small></span>
+            <span><strong>启用自动药剂</strong><small>总开关。仅在 PoE2 游戏窗口处于前台时发送 1–5 键。</small></span>
             <input data-setting="autoFlaskEnabled" type="checkbox" ${appSettings.autoFlaskEnabled ? "checked" : ""} />
           </label>
           <div class="settings-grid">
@@ -5398,7 +5398,7 @@ function renderSettingsPanel() {
               </select>
             </label>
           </div>
-          <p class="settings-note">当前仅保存设置，不读取实时生命/魔力，也不会发送游戏按键。</p>
+          <p class="settings-note" data-auto-flask-status>自动药剂后台尚未启动；开启后将读取生命/魔力，并仅在 PoE2 前台发送按键。药剂充能不作判断。</p>
         </section>
 
         <label class="settings-field settings-field-toggle settings-field-wide">
@@ -5865,9 +5865,32 @@ function syncLiveNavigationSettings() {
   });
 }
 
+function syncAutoFlaskSettings() {
+  void invoke<string>("set_auto_flask_settings", {
+    config: {
+      enabled: appSettings.autoFlaskEnabled,
+      lifeEnabled: appSettings.autoLifeFlaskEnabled,
+      lifeThresholdPercent: appSettings.autoLifeFlaskThreshold,
+      lifeKey: appSettings.autoLifeFlaskSlot,
+      manaEnabled: appSettings.autoManaFlaskEnabled,
+      manaThresholdPercent: appSettings.autoManaFlaskThreshold,
+      manaKey: appSettings.autoManaFlaskSlot,
+      minIntervalMs: appSettings.autoFlaskMinIntervalMs,
+    },
+  }).then((message) => {
+    const status = root?.querySelector<HTMLElement>("[data-auto-flask-status]");
+    if (status) status.textContent = message;
+  }).catch((error) => {
+    const status = root?.querySelector<HTMLElement>("[data-auto-flask-status]");
+    if (status) status.textContent = `自动药剂设置同步失败：${String(error)}`;
+    pushStatus("auto-flask", String(error));
+  });
+}
+
 function saveAppSettings() {
   try {
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(appSettings));
+    syncAutoFlaskSettings();
   } catch {
     pushStatus("settings", "Unable to save local visual settings.");
   }
@@ -7322,6 +7345,11 @@ if (!isListingPreviewWindow && leagueElement) {
     if (status) status.textContent = liveNavigationStatus;
   });
 
+  void listen<string>("auto-flask://status", (event) => {
+    const status = root?.querySelector<HTMLElement>("[data-auto-flask-status]");
+    if (status) status.textContent = event.payload;
+  });
+
   void listen<ScannedItem>("scan://item-updated", (event) => {
     loadingMoreMarketplaceResults = false;
     compactMode = false;
@@ -7589,6 +7617,7 @@ if (!isListingPreviewWindow && leagueElement) {
     .catch((error) => pushStatus("hazards", String(error)));
 
   syncLiveNavigationSettings();
+  syncAutoFlaskSettings();
 
   invoke<AppState>("get_app_state")
     .then((initialState) => {
