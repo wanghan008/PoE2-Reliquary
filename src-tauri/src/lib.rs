@@ -4190,14 +4190,23 @@ fn live_navigation_frame_from_snapshot(
         Ok(grid) => grid,
         Err(_) => { frame.status = "Terrain 网格校验失败，已清空旧标记".to_string(); return frame; }
     };
-    let player_grid = GridPoint {
-        x: (player.x / WORLD_TO_GRID).round().max(0.0) as usize,
-        y: (player.y / WORLD_TO_GRID).round().max(0.0) as usize,
+    let to_grid_axis = |value: f32, limit: usize| -> Option<usize> {
+        let coordinate = value / WORLD_TO_GRID;
+        if !coordinate.is_finite() || coordinate < 0.0 || coordinate >= limit as f32 {
+            return None;
+        }
+        Some(coordinate.round() as usize)
     };
-    if player_grid.x >= grid.width() || player_grid.y >= grid.height() {
-        frame.status = "玩家坐标不在 Terrain 网格范围内，已清空旧标记".to_string();
-        return frame;
-    }
+    let player_grid = match (
+        to_grid_axis(player.x, grid.width()),
+        to_grid_axis(player.y, grid.height()),
+    ) {
+        (Some(x), Some(y)) => GridPoint { x, y },
+        _ => {
+            frame.status = "玩家坐标不在 Terrain 网格范围内，已清空旧标记".to_string();
+            return frame;
+        }
+    };
     let player_screen = world_to_screen(player, matrix, viewport_width, viewport_height);
     if player_screen.is_none() {
         frame.status = "玩家 Camera 投影无效，已清空旧标记".to_string();
@@ -4209,17 +4218,23 @@ fn live_navigation_frame_from_snapshot(
         let Some(classification) = live_navigation::classify_target(&entity.metadata, "", false) else { continue; };
         let world = WorldPosition { x: entity.world[0], y: entity.world[1], z: entity.world[2] };
         let Some((x, y)) = world_to_screen(world, matrix, viewport_width, viewport_height) else { continue; };
-        let target_grid = GridPoint {
-            x: (world.x / WORLD_TO_GRID).round().max(0.0) as usize,
-            y: (world.y / WORLD_TO_GRID).round().max(0.0) as usize,
+        let target_grid = match (
+            to_grid_axis(world.x, grid.width()),
+            to_grid_axis(world.y, grid.height()),
+        ) {
+            (Some(x), Some(y)) => GridPoint { x, y },
+            _ => continue,
         };
-        if target_grid.x >= grid.width() || target_grid.y >= grid.height() { continue; }
         candidates.push((classification, world, target_grid, x, y));
         if candidates.len() >= 128 { break; }
     }
 
+    candidates.sort_by_key(|(_, _, point, _, _)| {
+        player_grid.x.abs_diff(point.x).saturating_add(player_grid.y.abs_diff(point.y))
+    });
     let mut best_route: Option<(u32, Vec<OverlayPoint>)> = None;
-    for (classification, _world, target_grid, x, y) in candidates.iter() {
+    // Keep each polling tick bounded: attempt the eight nearest classified targets only.
+    for (classification, _world, target_grid, x, y) in candidates.iter().take(8) {
         let kind = classification.kind;
         frame.targets.push(OverlayPoint {
             x: *x, y: *y, label: classification.display_label.to_string(), kind,
